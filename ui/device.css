@@ -6,6 +6,8 @@
 .stations label:has(:disabled){cursor:default}.stations label:has(:disabled):not(:has(:checked)){opacity:.5}
 .stations b{display:block}.stations span{display:block;font-size:13px;color:var(--mut)}
 .card>.note{margin:0 0 10px}
+.zone{min-height:4.2em}  /* room for the longest advice, so choosing a station moves nothing */
+@media (max-width:600px){.zone{min-height:8.4em}}
 button.go{width:100%;padding:12px;font-size:17px;font-weight:600;margin:0}
 button.go.stop{background:var(--bad)}
 :root[data-night] button.go.stop{color:#000}

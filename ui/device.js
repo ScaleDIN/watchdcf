@@ -2,17 +2,43 @@
   const $ = K.$, form = $('form');
   K.init({ storePrefix: 'watchdcf-' });
 
-  // zones: UTC offsets (hours) of the home cities that use the station
+  // zones: home time zones (standard time) of a watch that listens to the station.
+  // std: the station's own zone, city: a home city in it, dst: the signal follows daylight saving.
   const STATIONS = [
-    { id: 'dcf77', name: 'Germany (DCF77)', where: 'Mainflingen', khz: 77.5, home: 'Home zone +0, +1, +2', zones: [1, 2] },
-    { id: 'msf', name: 'England (MSF)', where: 'Anthorn', khz: 60, home: 'Home zone +0, +1, +2', zones: [0] },
-    { id: 'bpc', name: 'China (BPC)', where: 'Shangqiu', khz: 68.5, home: 'Home zone +8', zones: [8] },
-    { id: 'jjy40', name: 'Japan (JJY 40)', where: 'Fukushima', khz: 40, home: 'Home zone +9', zones: [9] },
-    { id: 'jjy60', name: 'Japan (JJY 60)', where: 'Fukuoka/Saga', khz: 60, home: 'Home zone +9', zones: [] },
-    { id: 'wwvb', name: 'United States (WWVB)', where: 'Fort Collins', khz: 60, home: 'Home zone −8 to −5', zones: [-8, -7, -6, -5, -4] },
+    { id: 'dcf77', name: 'Germany (DCF77)', where: 'Mainflingen', khz: 77.5, home: 'Home zone +0, +1, +2', zones: [0, 1, 2], std: 1, city: 'Berlin', dst: true },
+    { id: 'msf', name: 'England (MSF)', where: 'Anthorn', khz: 60, home: 'Home zone +0, +1, +2', zones: [0, 1, 2], std: 0, city: 'London', dst: true },
+    { id: 'bpc', name: 'China (BPC)', where: 'Shangqiu', khz: 68.5, home: 'Home zone +8', zones: [8], std: 8, city: 'Hong Kong' },
+    { id: 'jjy40', name: 'Japan (JJY 40)', where: 'Fukushima', khz: 40, home: 'Home zone +9', zones: [9], std: 9, city: 'Tokyo' },
+    { id: 'jjy60', name: 'Japan (JJY 60)', where: 'Fukuoka/Saga', khz: 60, home: 'Home zone +9', zones: [9], std: 9, city: 'Tokyo' },
+    { id: 'wwvb', name: 'United States (WWVB)', where: 'Fort Collins', khz: 60, home: 'Home zone −8 to −5', zones: [-8, -7, -6, -5], std: null, city: 'Denver', dst: true },
   ];
   const station = (id) => STATIONS.find((s) => s.id === id);
-  const offName = (h) => 'UTC' + (h < 0 ? '−' : '+') + Math.floor(Math.abs(h)) + (h % 1 ? ':30' : '');
+  const offName = (h) => 'UTC' + (h < 0 ? '−' : '+') + Math.floor(Math.abs(h)) + (h % 1 ? ':' + Math.round(Math.abs(h) % 1 * 60) : '');
+
+  // This browser's time zone: standard offset, offset now, and whether it uses daylight saving at all.
+  function myZone(d = new Date()) {
+    const at = (m) => -new Date(d.getFullYear(), m, 1).getTimezoneOffset() / 60;
+    return { std: Math.min(at(0), at(6)), now: -d.getTimezoneOffset() / 60, dst: at(0) !== at(6) };
+  }
+  // Where nothing is in range, JJY 40 is the easiest: lowest frequency, deep modulation, no daylight saving.
+  const suggest = (z) => (STATIONS.find((s) => s.zones.includes(z.std)) || station('jjy40')).id;
+
+  // Will the watch end up on the user's own time? A watch takes the station's time as that station's zone and
+  // converts it to its home city, so the home city decides what it shows. Returns [text, class].
+  function zoneAdvice(s, offset, z) {
+    if (offset !== 'auto' && s.std !== null) {
+      const h = +offset, only = `with home city ${s.city} and the watch's daylight saving off`;
+      if (h !== z.now) return [`The signal carries ${offName(h)}, but you are on ${offName(z.now)}, so the watch will not show your time. Set "Time to send" under Advanced to the station's own time.`, 'warn'];
+      return [`The signal carries your time (${offName(h)}). The watch shows it correctly only ${only}. Its world times will be wrong, and you must redo this when your clocks change.`, 'warn'];
+    }
+    if (s.zones.includes(z.std)) {
+      return [`Your time zone (${offName(z.now)}) uses this station. Set the watch's home city to your own and it will show your time.`
+        + (s.dst && !z.dst ? ' Your area has no daylight saving, so turn it off on the watch.' : ''), ''];
+    }
+    return [`Your time zone (${offName(z.now)}) doesn't use this station. Set the watch's home city to ${s.city}, receive, then change it back to your own city: the watch converts the time.`
+      + ' Check its daylight saving setting afterwards.', ''];
+  }
+  K.zone = { myZone, suggest, advice: (id, offset, z) => zoneAdvice(station(id), offset, z) };
 
   $('stations').innerHTML = STATIONS.map((s) =>
     `<label><input type="radio" name="protocol" value="${s.id}"><b>${s.name}</b><span>${s.home}</span><span>${s.where}, ${s.khz} kHz</span></label>`).join('');
@@ -22,9 +48,7 @@
 
   // Remember choices in this browser; first visit: the station for this computer's time zone.
   const saved = K.store.get('form', {});
-  const here = -new Date().getTimezoneOffset() / 60;
-  const first = (STATIONS.find((s) => s.zones.includes(here)) || STATIONS[0]).id;
-  form.elements.protocol.value = station(saved.protocol) ? saved.protocol : first;
+  form.elements.protocol.value = station(saved.protocol) ? saved.protocol : suggest(myZone());
   for (const k of ['volume', 'offset', 'exclusive', 'bridged', 'rate']) if (saved[k] != null) form.elements[k].value = saved[k];
   K.stepper($('volume'));
 
@@ -151,9 +175,11 @@
     const h = s ? st.station_offset / 3600 : 0;
     $('tiles').innerHTML =
       K.tile('Time in the signal', sent ? iso(sent).slice(11, 19) : '—', sent ? DAY[new Date(sent * 1000).getUTCDay()] + ' ' + iso(sent).slice(0, 10) + ', ' + (h ? offName(h) : 'UTC') : '')
-      + K.tile('UTC', ok ? iso(now).slice(11, 19) : '—', ok ? iso(now).slice(0, 10) : '')
+      + K.tile('Your time', ok ? K.hms(now) : '—', ok ? offName(myZone().now) + ' (UTC ' + iso(now).slice(11, 16) + ')' : '')
       + K.tile('Carrier', s ? s.khz + ' kHz' : '—', s ? s.where : '')
       + K.tile('PC clock is', !ok || !st.ntp ? '—' : Math.abs(st.pc_off_ms) < 20 ? 'on time' : (Math.abs(st.pc_off_ms) / 1000).toFixed(2) + ' s', !ok || !st.ntp ? '' : Math.abs(st.pc_off_ms) < 20 ? 'within 20 ms' : (st.pc_off_ms > 0 ? 'slow' : 'fast') + ', corrected in the signal');
+    const pick = station(val('protocol')), [zt, zc] = zoneAdvice(pick, pick.id === 'wwvb' ? 'auto' : val('offset'), myZone());
+    if ($('zone').textContent !== zt) { $('zone').textContent = zt; $('zone').className = 'msg zone ' + zc; }
     const sec = ok ? Math.floor(now) % 60 : -1;
     [...$('strip').children].forEach((e, i) => e.classList.toggle('now', i === sec));
     $('fh').textContent = st.running ? "This minute's signal" : "This minute's signal (preview)";

@@ -6,6 +6,7 @@ import sys
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import numpy as np
 
@@ -115,6 +116,14 @@ class Protocols(unittest.TestCase):
             for i, c in enumerate(want):
                 level = 2 * abs(np.mean(g.render(m + i / 10, n)[mid, 0] * lo)) / g.volume
                 self.assertAlmostEqual(level, 1.0 if c == "1" else reduced, delta=0.02)
+
+
+class Addresses(unittest.TestCase):
+    def test_shared_wifi_addresses_are_offered(self):
+        found = ["100.118.1.2", "192.168.1.5", "169.254.3.4", "127.0.0.1", "8.8.8.8"]
+        with mock.patch("socket.gethostbyname_ex", return_value=("pc", [], found)), \
+                mock.patch("socket.socket.connect", side_effect=OSError):
+            self.assertEqual(webui.lan_addresses(), ["100.118.1.2", "192.168.1.5"])
 
 
 class WebAccess(unittest.TestCase):

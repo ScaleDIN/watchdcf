@@ -45,7 +45,7 @@ def build_page():
 
 
 def lan_addresses():
-    """This computer's private IPv4 addresses, the one used for outgoing traffic first."""
+    """This computer's local-network IPv4 addresses, the one used for outgoing traffic first."""
     found = []
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
         try:
@@ -58,7 +58,8 @@ def lan_addresses():
     except OSError:
         pass
     return [a for a in dict.fromkeys(found)
-            if ipaddress.ip_address(a).is_private and not a.startswith(("127.", "169.254."))]
+            # not is_global: also covers 100.64.0.0/10, which some shared WiFi networks use
+            if not ipaddress.ip_address(a).is_global and not a.startswith(("127.", "169.254."))]
 
 
 def parse_offset(text):

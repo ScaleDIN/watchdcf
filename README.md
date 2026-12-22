@@ -59,6 +59,25 @@ python watchdcf.py msf --wav test.wav --seconds 120
 python watchdcf.py --help
 ```
 
+## Time zones
+
+WatchDCF doesn't use the computer's time zone. It sends exactly what the real station would, and the watch
+converts that to its **home city**. So the home city must be right, or the watch will be hours off.
+The page compares your time zone with the station and tells you what to set.
+
+**No transmitter in your part of the world?**
+
+1. If your time zone is in the table above, use that station and keep your own home city.
+2. Otherwise use `jjy40`. It has the lowest frequency, so it's the easiest for a sound card, its
+   modulation is deep, and Japan has no daylight saving to confuse the watch. Set the watch's home city to
+   Tokyo, receive, then set your own home city again. A watch with world time normally converts the time.
+
+Turn off the watch's automatic reception afterwards if a distant station could be picked up with the
+wrong settings. Quartz drifts by up to about 15 seconds a month, so repeat this now and then.
+
+`--offset` (*Time to send* on the page) is a last resort: it puts another zone's time in the signal, so world
+times on the watch will be wrong.
+
 ## If the watch doesn't receive
 
 - The watch's home city must use the station you picked.

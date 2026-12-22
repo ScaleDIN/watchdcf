@@ -8,7 +8,8 @@
 <form id="form">
 <section class="card"><h2>1. Station</h2>
 <p class="note">Pick the one that matches your watch's home time zone.</p>
-<div class="stations" id="stations" role="radiogroup" aria-label="Station"></div></section>
+<div class="stations" id="stations" role="radiogroup" aria-label="Station"></div>
+<p class="msg zone" id="zone" aria-live="polite"></p></section>
 
 <section class="card ctl"><h2>2. Sound output</h2>
 <label><span>Output</span><select id="device" name="device"><option value="">Looking for sound devices…</option></select></label>
@@ -40,6 +41,7 @@
 <details class="card" id="d-help"><summary>If the watch doesn't receive</summary>
 <ul class="help">
 <li>Check that the home city on the watch uses the station you picked. Many watches only listen for their own region.</li>
+<li>The watch shows a whole number of hours wrong? The signal was received: set the watch's home city and daylight saving setting.</li>
 <li>Move the loop closer, right around or under the watch, and away from chargers and screens.</li>
 <li>Use an output marked 192 kHz. Others can't produce these frequencies.</li>
 <li>Turn off sound enhancements for the output in Windows, and set the Windows volume to 100 %.</li>
