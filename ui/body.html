@@ -5,6 +5,9 @@
 
 <div class="grid" id="tiles"></div>
 
+<section class="card web-only"><p class="note" style="margin:0"><b>This is the quick version: it runs in your browser.</b> It works best on a computer whose sound output runs at 192 kHz.
+On phones it often doesn't work. The <a href="https://github.com/ScaleDIN/watchdcf/blob/main/GUIDE.md">PC version</a> is more dependable and easy to set up.</p></section>
+
 <form id="form">
 <section class="card"><h2>1. Station</h2>
 <p class="note">Pick the one that matches your watch's home time zone.</p>
@@ -23,7 +26,8 @@
 <div class="bar"><button type="button" class="hbtn" id="rescan" title="Look again after plugging in a USB sound card">Find devices again</button></div></section>
 
 <section class="card"><h2>4. Send</h2>
-<p class="note">Put the watch next to the wire loop and start a manual receive on it. Reception takes a few minutes.</p>
+<p class="note pc-only">Put the watch next to the wire loop and start a manual receive on it. Reception takes a few minutes.</p>
+<p class="note web-only">Put the watch right against the wire loop, headphone cable or phone speaker, and start a manual receive on it. Reception takes a few minutes. Keep your ears away: it can be loud even if you hear little.</p>
 <button type="submit" id="go" class="go" disabled>Start sending</button>
 <p class="msg" id="msg" role="status"></p></section>
 
@@ -33,13 +37,13 @@
 <p class="note" id="fnote"></p></section>
 
 <details class="card ctl" id="d-adv"><summary>Advanced</summary>
-<label title="Skips the Windows mixer, which would otherwise resample the signal. WASAPI outputs only."><span>Exclusive mode</span><select name="exclusive" id="exclusive"><option value="1">On (recommended)</option><option value="0">Off</option></select></label>
+<label class="pc-only" title="Skips the Windows mixer, which would otherwise resample the signal. WASAPI outputs only."><span>Exclusive mode</span><select name="exclusive" id="exclusive"><option value="1">On (recommended)</option><option value="0">Off</option></select></label>
 <label title="Drives the right channel opposite to the left. Connect the loop between tip and ring for twice the voltage."><span>Bridged output</span><select name="bridged" id="bridged"><option value="0">Off</option><option value="1">On</option></select></label>
-<label title="96 kHz is only enough for the 40 kHz Japanese station."><span>Sample rate</span><select name="rate" id="rate"><option value="192000">192 kHz</option><option value="96000">96 kHz (JJY 40 only)</option></select></label>
+<label class="pc-only" title="96 kHz is only enough for the 40 kHz Japanese station."><span>Sample rate</span><select name="rate" id="rate"><option value="192000">192 kHz</option><option value="96000">96 kHz (JJY 40 only)</option></select></label>
 </details>
 </form>
 
-<details class="card" id="d-phone"><summary>Use on your phone</summary>
+<details class="card pc-only" id="d-phone"><summary>Use on your phone</summary>
 <p class="note" id="phoneNote"></p><div id="phoneLinks"></div></details>
 
 <details class="card" id="d-help"><summary>If the watch doesn't receive</summary>
@@ -47,9 +51,12 @@
 <li>Check that the home city on the watch uses the station you picked. Many watches only listen for their own region.</li>
 <li>The watch shows a whole number of hours wrong? The signal was received. Set "Time to send" to My location, and the watch's home city as step 2 says.</li>
 <li>Move the loop closer, right around or under the watch, and away from chargers and screens.</li>
-<li>Use an output marked 192 kHz. Others can't produce these frequencies.</li>
+<li class="pc-only">Use an output marked 192 kHz. Others can't produce these frequencies.</li>
 <li>Turn off sound enhancements for the output in Windows, and set the Windows volume to 100 %.</li>
 <li>Raise the level, or try bridged output with the loop between tip and ring.</li>
+<li class="web-only">On a computer, set the output to 192 kHz: in Windows, Settings, System, Sound, your output, Format. Then press "Find devices again".</li>
+<li class="web-only">On a phone, use full volume and the built-in speaker, not Bluetooth. Try the watch in several places on the phone.</li>
+<li class="web-only">Still nothing? Use the <a href="https://github.com/ScaleDIN/watchdcf/blob/main/GUIDE.md">PC version</a>.</li>
 <li>Connect only the loop. Don't wear headphones on this output: the signal is strong even though you can't hear it.</li>
 </ul></details>
 </main>

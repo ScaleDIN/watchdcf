@@ -1,2 +1,4 @@
 * text=auto
 *.jpg binary
+*.bat text eol=crlf
+docs/index.html linguist-generated

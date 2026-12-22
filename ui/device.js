@@ -1,4 +1,10 @@
 (() => {
+  // Browser-only page: ui/web/backend.js makes the signal. Otherwise webui.py on the computer does.
+  const B = window.BACKEND || {
+    status: (q) => K.getJSON('/status.json?' + q),
+    devices: (rescan) => K.getJSON('/devices.json' + (rescan ? '?rescan=1' : ''), 30000),
+    async send(action, data) { const r = await K.post('/' + action, data); return { ok: r.ok, error: (await r.json()).error }; },
+  };
   const $ = K.$, form = $('form');
   K.init({ storePrefix: 'watchdcf-' });
 
@@ -54,7 +60,7 @@
     `<label><input type="radio" name="protocol" value="${s.id}"><b>${s.name}</b><span>${s.home}</span><span>${s.where}, ${s.khz} kHz</span></label>`).join('');
 
   // Remember choices in this browser; first visit: the station for this computer's time zone.
-  const saved = K.store.get('form', {});
+  const saved = K.store.get('form', B.web ? { volume: 100 } : {});
   form.elements.protocol.value = station(saved.protocol) ? saved.protocol : suggest(myZone());
   for (const k of ['volume', 'exclusive', 'bridged', 'rate']) if (saved[k] != null) form.elements[k].value = saved[k];
   $('tmode').value = saved.tmode || (station(form.elements.protocol.value).zones.includes(myZone().std) ? 'station' : 'location');
@@ -97,6 +103,10 @@
   }
 
   function showDevices() {
+    if (B.web) {
+      $('device').innerHTML = devices.map((d) => `<option value="${d.id}">${K.esc(d.name)} (${d.api})</option>`).join('') || '<option value="">This browser has no sound output</option>';
+      return devNote();
+    }
     const cur = $('device').value || String((devices.find((d) => devKey(d) === saved.device) || {}).id ?? '');
     const list = [...devices].sort((a, b) => best(b) - best(a));
     const opt = (d) => `<option value="${d.id}">${K.esc(d.name)} (${K.esc(d.api.replace('Windows ', ''))})</option>`;
@@ -111,7 +121,14 @@
   function devNote() {
     const d = device(), n = $('devNote'), rate = +val('rate');
     let t = '', c = '';
-    if (!d) t = devices.length ? '' : 'Plug in a sound card and press "Find devices again".';
+    if (B.web && d) {
+      const s = station(val('protocol')), tone = B.tone(s.id), k = (x) => +(x / 1000).toFixed(2) + ' kHz';
+      if (tone.n === 1) t = `Runs at ${k(B.rate())}, fast enough to send the real ${k(tone.hz)} signal.`;
+      else {
+        t = `Runs at ${k(B.rate())}, too slow for ${s.khz} kHz. It will play ${k(tone.hz)} and rely on a weak harmonic leaking out at ${s.khz} kHz, which often doesn't work. If you can, set the output to 192 kHz in the system's sound settings.`;
+        c = 'warn';
+      }
+    } else if (!d) t = devices.length ? '' : 'Plug in a sound card and press "Find devices again".';
     else if (d.mixer) { t = 'Windows resamples this output, which usually removes the signal. Pick a WASAPI or WDM-KS one if you can.'; c = 'warn'; }
     else if (!usable(d, rate)) { t = `This output doesn't accept ${rate / 1000} kHz` + (d.wasapi && val('exclusive') !== '1' ? '. Try turning exclusive mode on.' : '.'); c = 'warn'; }
     else t = `Accepts ${rate / 1000} kHz.`;
@@ -120,7 +137,7 @@
 
   async function loadDevices(rescan) {
     $('rescan').disabled = true;
-    try { devices = await K.getJSON('/devices.json' + (rescan ? '?rescan=1' : ''), 30000); showDevices(); }
+    try { devices = await B.devices(rescan); showDevices(); }
     catch (e) { $('devNote').textContent = 'Could not list the sound devices: ' + e.message; $('devNote').className = 'msg bad'; }
     controls();
   }
@@ -153,8 +170,8 @@
       offset: offset(), exclusive: device() && device().wasapi ? val('exclusive') : '0' };
     busy = true; message(run ? 'Stopping…' : 'Starting…'); controls();
     try {
-      const r = await K.post(run ? '/stop' : '/start', run ? {} : data), j = await r.json();
-      message(r.ok ? (run ? 'Stopped.' : 'Sending. Start a manual receive on the watch now.') : j.error, r.ok ? '' : 'bad');
+      const r = await B.send(run ? 'stop' : 'start', run ? {} : data);
+      message(r.ok ? (run ? 'Stopped.' : 'Sending. Start a manual receive on the watch now.') : r.error, r.ok ? '' : 'bad');
     } catch (err) { message('No answer from WatchDCF. Is it still running?', 'bad'); }
     busy = false;
     await poll();
@@ -165,7 +182,7 @@
     try {
       const q = new URLSearchParams({ protocol: val('protocol'), offset: offset() ?? 'auto' });
       const was = st.running;
-      st = await K.getJSON('/status.json?' + q);
+      st = await B.status(q);
       if (!online && $('msg').classList.contains('bad')) message('');
       online = true;
       if (st.ready) clockDiff = st.now - Date.now() / 1000;
@@ -182,7 +199,7 @@
     const links = st.phone, key = JSON.stringify(links || 0);
     if (!online || key === phoneKey) return;
     phoneKey = key;
-    $('d-phone').style.display = onPC ? '' : 'none';
+    if (!onPC) $('d-phone').style.display = 'none';
     $('phoneNote').textContent = links ? 'On the same WiFi, open this address in the phone\'s browser. The computer still makes the signal; the phone is the remote control.'
       : 'To control this from a phone on the same WiFi, close WatchDCF and start it with: py webui.py --phone';
     $('phoneLinks').innerHTML = (links || []).map((l) => `<a href="${K.esc(l)}">${K.esc(l)}</a>`).join('');
@@ -202,16 +219,17 @@
   function tick() {
     const now = Date.now() / 1000 + clockDiff, ok = online && st.ready, s = station(st.protocol);
     K.pill('air', !online ? 'Offline' : st.running ? 'Sending' : 'Not sending', !online ? 'bad' : st.running ? 'ok' : '');
-    K.pill('ntp', !ok ? 'Getting time…' : st.ntp ? 'Internet time' : 'PC clock only', ok && st.ntp ? 'ok' : 'warn');
-    $('ntp').title = !ok ? '' : st.ntp ? st.ntp : 'No time server answered, so the PC clock is used. It may be off.';
+    K.pill('ntp', !ok ? 'Getting time…' : st.ntp ? 'Internet time' : B.web ? 'Device clock only' : 'PC clock only', ok && st.ntp ? 'ok' : 'warn');
+    $('ntp').title = !ok ? '' : st.ntp ? st.ntp : 'No time server answered, so this device\'s own clock is used. It may be off.';
     const iso = (t) => new Date(t * 1000).toISOString();
     const sent = ok && s ? now + st.station_offset : null;
+    const near = Math.max(20, Math.ceil(st.err_ms || 0));
     const h = s ? st.station_offset / 3600 : 0;
     $('tiles').innerHTML =
       K.tile('Time in the signal', sent ? iso(sent).slice(11, 19) : '—', sent ? DAY[new Date(sent * 1000).getUTCDay()] + ' ' + iso(sent).slice(0, 10) + ', ' + (h ? offName(h) : 'UTC') : '')
       + K.tile('Your time', ok ? K.hms(now) : '—', ok ? offName(myZone().now) + ' (UTC ' + iso(now).slice(11, 16) + ')' : '')
-      + K.tile('Carrier', s ? s.khz + ' kHz' : '—', s ? s.where : '')
-      + K.tile('PC clock is', !ok || !st.ntp ? '—' : Math.abs(st.pc_off_ms) < 20 ? 'on time' : (Math.abs(st.pc_off_ms) / 1000).toFixed(2) + ' s', !ok || !st.ntp ? '' : Math.abs(st.pc_off_ms) < 20 ? 'within 20 ms' : (st.pc_off_ms > 0 ? 'slow' : 'fast') + ', corrected in the signal');
+      + K.tile('Carrier', s ? s.khz + ' kHz' : '—', s ? (B.web && B.rate() && B.tone(s.id).n > 1 ? 'only as a harmonic' : s.where) : '')
+      + K.tile(B.web ? 'Device clock is' : 'PC clock is', !ok || !st.ntp ? '—' : Math.abs(st.pc_off_ms) < near ? 'on time' : (Math.abs(st.pc_off_ms) / 1000).toFixed(2) + ' s', !ok || !st.ntp ? '' : Math.abs(st.pc_off_ms) < near ? `within ${near} ms` : (st.pc_off_ms > 0 ? 'slow' : 'fast') + ', corrected in the signal');
     const pick = station(val('protocol')), [zt, zc] = zoneAdvice(pick, offset(), myZone());
     if ($('zone').textContent !== zt) { $('zone').textContent = zt; $('zone').className = 'msg zone ' + zc; }
     const sec = ok ? Math.floor(now) % 60 : -1;

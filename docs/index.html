@@ -1,0 +1,1019 @@
+<!doctype html>
+<html lang="en" class="web"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Set a radio-controlled watch from your sound card"><link rel="icon" href="data:,"><title>WatchDCF</title><style>/* device-web-ui kit v8: house style of the EBC-A20 bridge and PocketCW pages, merged.
+   Tokens first. A project may override --acc (its accent) and nothing else. */
+:root{--bg:#f5f6f8;--card:#fff;--fg:#1d2330;--mut:#667085;--line:#e3e6eb;--grid:#eceff3;
+--ok:#1a7f37;--bad:#c62828;--warn:#9a6700;--unk:#9a6700;--acc:#1f6feb;
+--c1:#1f6feb;--c2:#8250df;--c3:#bc4c00;--c4:#0a7e8c;--c5:#1a7f37;--c6:#9a6700;--c7:#bf3989;--c8:#6e5849;--c9:#0969da;--c10:#cf222e;
+--shade:rgba(209,36,47,.08);--sel:rgba(31,111,235,.14);--bgi:rgba(110,118,129,.09);--bgc:rgba(26,127,55,.08);--bgd:rgba(209,36,47,.06)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c24;--fg:#e6e9ef;--mut:#98a2b3;--line:#2a303b;--grid:#21262d;
+--ok:#3fb950;--bad:#f85149;--warn:#d29922;--unk:#d29922;--acc:#58a6ff;
+--c1:#58a6ff;--c2:#bc8cff;--c3:#ffa657;--c4:#39c5cf;--c5:#3fb950;--c6:#d29922;--c7:#f778ba;--c8:#c9a27e;--c9:#79c0ff;--c10:#ff7b72;
+--shade:rgba(255,123,114,.10);--sel:rgba(88,166,255,.18);--bgi:rgba(139,148,158,.10);--bgc:rgba(63,185,80,.10);--bgd:rgba(255,123,114,.08)}}
+/* Red night mode: keeps dark adaptation at the telescope (toggle: K.night). */
+:root[data-night]{--bg:#000;--card:#0b0000;--fg:#e03030;--mut:#9a2222;--line:#3a0808;--grid:#240404;--ok:#c02020;--bad:#ff4040;--warn:#a83030;--unk:#a83030;--acc:#5a0a0a;
+--c1:#ff3b3b;--c2:#c41e1e;--c3:#ff7a5c;--c4:#8f1414;--c5:#ff5f5f;--c6:#b03030;--c7:#ff9a8a;--c8:#7a1010;--c9:#e04848;--c10:#ffb0a0;
+--shade:rgba(255,40,40,.13);--sel:rgba(255,60,60,.2);--bgi:rgba(255,40,40,.06);--bgc:rgba(255,40,40,.08);--bgd:rgba(255,40,40,.1);--btn:#ff9090}
+:root[data-night] button{color:var(--btn)}:root[data-night] .badge,:root[data-night] .bd.chg,:root[data-night] .bd.dis{color:#000}
+:root[data-night] .hbtn{color:var(--fg)}:root[data-night] .tip,:root[data-night] .pinbar{box-shadow:none}
+
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:1000px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0}
+h2,summary{font-size:14px;margin:0;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+code{font:13px ui-monospace,monospace}
+
+/* header: name + subtitle on the left, badge / pills / header buttons on the right */
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+#sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:75vw}
+@media (max-width:600px){#sub{white-space:normal;max-width:none;min-height:2.8em}}  /* phones: wrap the status line, do not cut it; 2 lines reserved so its height never changes while scrolling (iOS) */
+.hright{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.badge{padding:6px 14px;border-radius:999px;font-weight:700;color:#fff;background:var(--mut)}.badge.ok,.safe{background:var(--ok)}.badge.bad,.unsafe{background:var(--bad)}.badge.warn{background:var(--warn)}
+.pill{font-size:12px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--mut);display:inline-block;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pill.ok{color:var(--ok);border-color:var(--ok)}.pill.warn{color:var(--warn);border-color:var(--warn)}.pill.bad{color:var(--bad);border-color:var(--bad)}
+.hbtn{background:var(--bg);color:var(--fg);border:1px solid var(--line);margin:0;padding:4px 9px}
+.hbtn.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+
+/* pinned bar: slides in (fixed, no layout shift) once the tiles scroll off screen */
+.pinwrap{position:fixed;top:0;left:0;right:0;z-index:10;padding:0 16px;pointer-events:none;transform:translateY(-110%);transition:transform .2s}
+.pinwrap.show{transform:none}
+.pinbar{max-width:968px;margin:0 auto;pointer-events:auto;background:var(--card);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;
+ box-shadow:0 2px 8px rgba(0,0,0,.18);padding:6px 12px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;font-size:13px}
+.pinbar b{font-weight:600}.pinbar .badge{padding:2px 10px;font-size:12px}
+
+/* reading tiles */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.tile .k{color:var(--mut);font-size:12px}.tile .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .s{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* cards; secondary ones are <details class="card"> and remember open/closed */
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px;overflow-x:auto;min-width:0}
+.card>h2{margin-bottom:8px}
+details.card>summary{cursor:pointer;list-style:none}details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::before{content:'▸ '}details.card[open]>summary::before{content:'▾ '}details.card[open]>summary{margin-bottom:10px}
+
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line);font-size:14px}th{color:var(--mut);font-weight:600}
+.tw{overflow-x:auto}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.unk{color:var(--unk)}.mut{color:var(--mut)}
+.note{font-size:13px;color:var(--mut)}
+
+/* forms: one setting per row, label left, control right */
+form label{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+input,select{font:inherit;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:3px 6px;max-width:170px}
+input[type=checkbox]{width:18px;height:18px;margin:0}
+button{font:inherit;background:var(--acc);color:#fff;border:0;border-radius:6px;padding:6px 14px;margin-top:8px;cursor:pointer}
+button.d{background:transparent;color:var(--bad);border:1px solid var(--bad)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.bar button{margin:0;padding:4px 10px}
+.seg button{background:var(--bg);color:var(--fg);border:1px solid var(--line)}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.sp{flex:1}
+button.rng{min-width:7.4em}  /* v13: the chart's Range button, as wide in every state so the bar never moves */
+#panel{flex:100 1 4.5em;min-width:0;max-width:max-content}  /* chart toolbar: the panel select is as wide as its longest name when there is room, and gives way before the row wraps, so "Reset zoom" appearing never moves the chart (v4) */
+pre{white-space:pre-wrap;word-break:break-all;font:12px/1.35 ui-monospace,monospace;background:var(--bg);border-radius:6px;padding:8px;margin:8px 0 0;min-height:1.4em}
+
+/* chart: base canvas + floating tooltip, legend chips below */
+.cw{position:relative;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+canvas{width:100%;height:320px;display:block;touch-action:pan-y;cursor:crosshair}
+@media (max-width:600px){canvas{height:260px}}
+.tip{position:absolute;top:0;left:0;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:12px;
+ box-shadow:0 2px 8px rgba(0,0,0,.15);display:none;white-space:nowrap;z-index:2;font-variant-numeric:tabular-nums;line-height:1.5}
+.tip i,.lg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.lg{font-size:12px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:4px}
+.lg label{display:inline-flex;align-items:center;gap:2px;cursor:pointer;color:var(--fg);padding:0;border:0}
+.lg input{margin:0 4px 0 0;width:auto;height:auto}
+/* v14: the chart's Custom picker (#cust): chips, grouped under foldable headers when the series have groups */
+.cpk{flex:1 1 100%;min-width:0}
+.cpk .cg{border-top:1px solid var(--line);padding:3px 0}
+.cpk .cgh{display:flex;align-items:center;gap:6px;min-height:24px;cursor:pointer;color:var(--fg);user-select:none}
+.cpk .cgh b{font-weight:600}.cpk .cn{color:var(--mut)}
+.cpk .chev{display:inline-block;width:1em;text-align:center;color:var(--mut);transition:transform .15s}
+.cpk .cg.shut .chev{transform:rotate(-90deg)}.cpk .cg.shut .cgv{display:none}
+.cpk .cgv,.cpk .cflat{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 3px 1.6em}.cpk .cflat{margin:0}
+.cpk button{font:inherit;font-size:12px;margin:0;line-height:1.4}
+.cpk .chip{padding:2px 9px;border-radius:999px;border:1px solid var(--line);background:none;color:var(--mut)}
+.cpk .chip i{width:8px;height:8px;margin-right:5px;border:1px solid var(--line)}
+.cpk .chip.on{color:var(--fg);border-color:var(--acc);background:var(--sel)}.cpk .chip.on i{border-color:transparent}
+.cpk .cnone,.cpk .call{padding:1px 9px;margin-left:auto}
+.cpk .cgh b,.cpk .cn,.cpk .cnone{white-space:nowrap;flex:none}
+.cpk .clit{flex:0 1 auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12px;color:var(--fg)}  /* v15 */
+.cpk .clit i{margin:0 4px 0 6px}
+.cpk .cft{display:flex;border-top:1px solid var(--line);padding-top:4px}
+:root[data-night] .cpk .chip{color:var(--mut)}:root[data-night] .cpk .chip.on{color:var(--fg)}
+
+/* ---- v3 (all opt-in by class; v2 pages look the same) */
+/* Pill header (EBC-A20): full width above <main>, centred, fixed-width pills that read like a status strip.
+   <header class="ph"><h1>…</h1><span class="pill">…</span>…<button class="hbtn" id="night">🌙</button></header> */
+header.ph{justify-content:center;gap:10px;margin:0;padding:12px 16px;border-bottom:1px solid var(--line)}
+header.ph h1{font-size:17px}
+header.ph .pill{width:15.5em;text-align:center;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:720px){header.ph h1{flex-basis:100%;text-align:center}header.ph .pill{width:calc(50% - 5px);max-width:15.5em}}
+
+/* Two columns from 1000 px (<main class="cols">): the main cards on the left, each in a row of its own, and
+   <div id="side"> on the right, sticky and scrolling on its own. Rows: --rows main cards (default 4), then one
+   1fr row that takes the side column's extra height, so a longer side card never moves the cards on the left.
+   Below 1000 px everything stacks in source order. */
+main.cols{display:grid;gap:16px;max-width:1100px}
+main.cols .card{margin-bottom:0}
+#side{display:grid;gap:16px;min-width:0}
+@media (max-width:999px){main.cols{gap:12px;padding:12px}}
+@media (min-width:1000px){
+ main.cols{max-width:1600px;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:repeat(var(--rows,4),auto) 1fr;align-items:start}
+ main.cols>:not(#side){grid-column:1}
+ main.cols>#side{grid-column:2;grid-row:1/-1;position:sticky;top:12px;max-height:calc(100vh - 84px);overflow:auto;padding-right:2px}
+ main.cols .pinwrap{max-width:1600px;margin:0 auto}main.cols .pinbar{max-width:none;margin:0 416px 0 0}  /* v8: over the left column, not the side one */
+ /* v11: "cols top": the page's <header> (inside <main>) spans both columns and the side column starts under it, beside
+    the first card. The header counts as one of the --rows. :not(#side) outranks the column-1 rule above. */
+ main.cols.top>header:not(#side){grid-column:1/-1}main.cols.top>#side{grid-row:2/-1}
+}
+
+/* Readings card that shrinks to a sticky mini bar (K.miniCard / K.init({mini:id})), the alternative to the pinned
+   bar: <section class="card rd" id="rd"> with a .mg grid of .m readings (.k key, .v value). Only the .mm
+   readings stay in the mini bar; keys and .note lines go. */
+.rd{position:sticky;top:0;z-index:4}
+.rd.mini{box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.mg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.m{min-width:0}.m .k{font-size:12px;color:var(--mut)}.m .v{font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.rd.mini .m:not(.mm),.rd.mini .m .k,.rd.mini .note{display:none}
+.rd.mini .mg{grid-template-columns:repeat(4,minmax(0,1fr))!important}.rd.mini .m .v{font-size:16px!important}
+@media (min-width:1000px){.mg{grid-template-columns:repeat(var(--mcols,8),minmax(0,1fr))}.m .v{font-size:20px}main.cols .rd{padding:10px 14px}.rd .note{margin:6px 0 0}}
+:root[data-night] .rd.mini{box-shadow:none}
+
+/* ---- v5: control cards (all opt-in by class; v4 pages look the same). From the WBPlus stock Alpaca page.
+   <form class="ctl"> puts every setting in one column with a shared left edge: label left, control right, each
+   control the same width and height. Wrap a number in <span class="nu"><input type="number"><i class="u">V</i></span>
+   so the unit sits inside the box. An On/Off pair is <div class="crow"><span>DC2</span><span class="seg"><button>On
+   </button><button>Off</button></span></div>. K.edits marks edited fields (accent border). */
+.ctl label,.ctl .crow{display:grid;grid-template-columns:minmax(0,1fr) minmax(10.5em,1fr);align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--line)}
+.ctl label>:last-child,.ctl .crow>:last-child{width:100%;max-width:none}
+.ctl .nu,.ctl select,.ctl .seg button{height:30px}
+.ctl .nu{display:flex;align-items:center;border:1px solid var(--line);border-radius:6px;background:var(--bg);white-space:nowrap}
+.ctl .nu input{border:0;background:transparent;flex:1;min-width:0;max-width:none;text-align:right;padding-right:4px}
+.ctl .nu input:focus-visible{outline:0}.ctl .nu:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+/* v6: the browser's spinner is hidden; K.stepper adds .st (two arrows) after the input with a fixed 8px gap */
+.ctl .nu input{-moz-appearance:textfield;appearance:textfield}
+.ctl .nu input::-webkit-inner-spin-button,.ctl .nu input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.ctl .nu .st{display:flex;flex-direction:column;align-self:stretch;margin-left:8px;flex:none}
+.ctl .nu .st button{flex:1;width:16px;min-width:0;height:auto;padding:0;margin:0;border:0;border-radius:0;background:var(--mut);cursor:pointer;-webkit-mask:var(--ar) center var(--ay)/9px 6px no-repeat;mask:var(--ar) center var(--ay)/9px 6px no-repeat}  /* arrows in the unit colour, every theme */
+.ctl .nu .st button:hover{background:var(--fg)}
+.ctl .nu .st [data-d="1"]{--ar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6'%3E%3Cpath d='M1 5 4.5 1.5 8 5' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E");--ay:75%}
+.ctl .nu .st [data-d="-1"]{--ar:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='6'%3E%3Cpath d='M1 1 4.5 4.5 8 1' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E");--ay:25%}
+.ctl .nu:has(input:disabled) .st button{cursor:default;background:var(--mut)}
+.ctl .nu:has(input:disabled){opacity:.6}
+.ctl [data-edited],.ctl .nu:has([data-edited]){border-color:var(--acc)}
+.u{font-style:normal;color:var(--mut);padding:0 8px 0 2px;min-width:2.6em;text-align:left;font-size:14px}
+.ctl .seg{display:flex}.ctl .seg button{flex:1;margin:0;padding:4px 14px;border-radius:0}
+.ctl .seg button:first-child{border-radius:6px 0 0 6px}.ctl .seg button:last-child{border-radius:0 6px 6px 0}
+.ctl .bar button:not(.d){border:1px solid transparent}  /* the primary button as tall as the outlined one beside it */
+/* A per-browser preference inside a control card (e.g. "Ask before switching off"): a checkbox row, never locked.
+   <div class="crow pref"><label for="x">…</label><input type="checkbox" id="x"></div> */
+.ctl .pref{border-bottom:0}.ctl .pref label{display:block;border:0;padding:0;cursor:pointer}.ctl .pref>input[type=checkbox]{width:18px;height:18px;justify-self:start}
+/* Two groups side by side from 760 px (Power | Dew heater), stacked on phones:
+   <div class="cgrid"><div class="cgrp"><h3>Power</h3>…</div><div class="cgrp"><h3>…</h3>…</div></div> */
+.cgrid{display:grid;grid-template-columns:minmax(0,1fr);column-gap:36px}
+@media (min-width:760px){.cgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#side .cgrid{grid-template-columns:minmax(0,1fr)}  /* v7: the 400 px side column is too narrow for two groups */
+.cgrp h3{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:10px 0 2px}
+/* Lock row above locked controls: always shown and a fixed size, so the lock state changing or the button showing
+   never moves the controls. <div class="lock"><span>text</span><button type="button">Unlock</button></div>;
+   .on while locked; hide the button with visibility:hidden, never display:none. */
+.lock{display:grid;grid-template-columns:1fr 6.5em;align-items:center;gap:10px;padding:6px 10px;margin:0 0 8px;border:1px solid var(--line);border-radius:6px;font-size:13px;line-height:1.35;min-height:5.3em}
+.lock.on{border-color:var(--warn)}.lock button{margin:0;padding:5px 0;width:100%}
+/* Result message under a form: two lines reserved, so a message never moves what is below. <p class="msg" aria-live="polite"> */
+.msg{min-height:2.8em;line-height:1.4;margin:6px 0 0;font-size:13px;color:var(--mut)}  /* exactly two lines (v7: 2.7em was 1 px short); keep messages to two lines at 375 px */
+
+.stations{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.stations label{display:block;position:relative;border:1px solid var(--line);border-radius:8px;padding:9px 12px;cursor:pointer;background:var(--bg)}
+.stations input{position:absolute;opacity:0;width:1px;height:1px}
+.stations label:has(:checked){border-color:var(--acc);background:var(--sel);box-shadow:inset 0 0 0 1px var(--acc)}
+.stations label:has(:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
+.stations label:has(:disabled){cursor:default}.stations label:has(:disabled):not(:has(:checked)){opacity:.5}
+.stations b{display:block}.stations span{display:block;font-size:13px;color:var(--mut)}
+.card>.note{margin:0 0 10px}
+.ctl label>input:not([type]),.ctl label>input[name=utc]{height:30px;text-align:right}
+.ctl :disabled{opacity:.6}
+.zone{min-height:4.2em}  /* room for the longest advice, so choosing a station moves nothing */
+@media (max-width:600px){.zone{min-height:8.4em}}
+button.go{width:100%;padding:12px;font-size:17px;font-weight:600;margin:0}
+button.go.stop{background:var(--bad)}
+:root[data-night] button.go.stop{color:#000}
+.msg.bad{color:var(--bad)}.msg.warn{color:var(--warn)}
+.ctl .bar{margin:8px 0 0}
+.strip{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:6px 3px}
+.strip div{height:26px;border-radius:2px;outline:1px solid var(--line)}
+.strip div.now{outline:2px solid var(--fg)}
+.lg i.hi{background:var(--acc)}.lg i.lo{background:var(--grid);outline:1px solid var(--line)}.lg i.cur{outline:2px solid var(--fg)}
+.lg+.note{margin:8px 0 0}
+:root[data-night]{--acc:#8a1414}
+#phoneLinks a{display:block;color:var(--fg);font:16px/1.8 ui-monospace,monospace;overflow-wrap:anywhere}
+@media (max-width:600px){.stations{grid-template-columns:repeat(2,minmax(0,1fr))}.stations label{padding:8px 10px}
+input,select{font-size:16px}  /* iOS zooms the page into smaller fields */
+.ctl label,.ctl .crow{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}.ctl .nu,.ctl select,.ctl label>input[name=utc]{height:38px}.bar button{padding:8px 12px}}
+.web-only{display:none!important}
+.web .pc-only{display:none!important}.web .web-only{display:block!important}.web .help .web-only{display:list-item!important}
+.web #devNote{min-height:4.2em}
+@media (max-width:600px){.web #devNote{min-height:8.4em}}
+a{color:var(--c1)}
+.help{margin:0;padding-left:20px}.help li{margin:4px 0}
+</style></head><body>
+<main>
+<header><div><h1 id="name">WatchDCF</h1><div class="mut" id="sub">Set a radio-controlled watch from your sound card</div></div>
+<div class="hright"><span id="air" class="pill">…</span><span id="ntp" class="pill">…</span>
+<button class="hbtn" id="night" title="Red night mode" aria-label="Red night mode">🌙</button></div></header>
+
+<div class="grid" id="tiles"></div>
+
+<section class="card web-only"><p class="note" style="margin:0"><b>This is the quick version: it runs in your browser.</b> It works best on a computer whose sound output runs at 192 kHz.
+On phones it often doesn't work. The <a href="https://github.com/ScaleDIN/watchdcf/blob/main/GUIDE.md">PC version</a> is more dependable and easy to set up.</p></section>
+
+<form id="form">
+<section class="card"><h2>1. Station</h2>
+<p class="note">Pick the one that matches your watch's home time zone.</p>
+<div class="stations" id="stations" role="radiogroup" aria-label="Station"></div></section>
+
+<section class="card ctl"><h2>2. Time</h2>
+<label><span>Time to send</span><select name="tmode" id="tmode"><option value="station">Station's own time</option><option value="location">My location</option><option value="manual">Manual</option></select></label>
+<label title="Hours from UTC in winter (standard time), for example +8, -3:30 or 5:45."><span>UTC offset</span><input name="utc" id="utc" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="9"></label>
+<label title="On adds one hour to the UTC offset."><span>Daylight saving</span><select name="dst" id="dst"><option value="0">Off</option><option value="1">On (+1 hour)</option></select></label>
+<p class="msg zone" id="zone" aria-live="polite"></p></section>
+
+<section class="card ctl"><h2>3. Sound output</h2>
+<label><span>Output</span><select id="device" name="device"><option value="">Looking for sound devices…</option></select></label>
+<label><span>Level</span><span class="nu"><input type="number" name="volume" id="volume" min="1" max="100" step="1" value="90"><i class="u">%</i></span></label>
+<p class="msg" id="devNote" aria-live="polite"></p>
+<div class="bar"><button type="button" class="hbtn" id="rescan" title="Look again after plugging in a USB sound card">Find devices again</button></div></section>
+
+<section class="card"><h2>4. Send</h2>
+<p class="note pc-only">Put the watch next to the wire loop and start a manual receive on it. Reception takes a few minutes.</p>
+<p class="note web-only">Put the watch right against the wire loop, headphone cable or phone speaker, and start a manual receive on it. Reception takes a few minutes. Keep your ears away: it can be loud even if you hear little.</p>
+<button type="submit" id="go" class="go" disabled>Start sending</button>
+<p class="msg" id="msg" role="status"></p></section>
+
+<section class="card"><h2 id="fh">This minute's signal</h2>
+<div class="strip" id="strip" role="img" aria-label="The 60 seconds of the time code"></div>
+<div class="lg"><span><i class="hi"></i>full signal</span><span><i class="lo"></i>reduced signal</span><span><i class="cur"></i>now</span></div>
+<p class="note" id="fnote"></p></section>
+
+<details class="card ctl" id="d-adv"><summary>Advanced</summary>
+<label class="pc-only" title="Skips the Windows mixer, which would otherwise resample the signal. WASAPI outputs only."><span>Exclusive mode</span><select name="exclusive" id="exclusive"><option value="1">On (recommended)</option><option value="0">Off</option></select></label>
+<label title="Drives the right channel opposite to the left. Connect the loop between tip and ring for twice the voltage."><span>Bridged output</span><select name="bridged" id="bridged"><option value="0">Off</option><option value="1">On</option></select></label>
+<label class="pc-only" title="96 kHz is only enough for the 40 kHz Japanese station."><span>Sample rate</span><select name="rate" id="rate"><option value="192000">192 kHz</option><option value="96000">96 kHz (JJY 40 only)</option></select></label>
+</details>
+</form>
+
+<details class="card pc-only" id="d-phone"><summary>Use on your phone</summary>
+<p class="note" id="phoneNote"></p><div id="phoneLinks"></div></details>
+
+<details class="card" id="d-help"><summary>If the watch doesn't receive</summary>
+<ul class="help">
+<li>Check that the home city on the watch uses the station you picked. Many watches only listen for their own region.</li>
+<li>The watch shows a whole number of hours wrong? The signal was received. Set "Time to send" to My location, and the watch's home city as step 2 says.</li>
+<li>Move the loop closer, right around or under the watch, and away from chargers and screens.</li>
+<li class="pc-only">Use an output marked 192 kHz. Others can't produce these frequencies.</li>
+<li>Turn off sound enhancements for the output in Windows, and set the Windows volume to 100 %.</li>
+<li>Raise the level, or try bridged output with the loop between tip and ring.</li>
+<li class="web-only">On a computer, set the output to 192 kHz: in Windows, Settings, System, Sound, your output, Format. Then press "Find devices again".</li>
+<li class="web-only">On a phone, use full volume and the built-in speaker, not Bluetooth. Try the watch in several places on the phone.</li>
+<li class="web-only">Still nothing? Use the <a href="https://github.com/ScaleDIN/watchdcf/blob/main/GUIDE.md">PC version</a>.</li>
+<li>Connect only the loop. Don't wear headphones on this output: the signal is strong even though you can't hear it.</li>
+</ul></details>
+</main>
+
+<script>/* device-web-ui kit v5: core helpers shared by every device page (window.K).
+   Conventions from the EBC-A20 bridge and PocketCW firmware. */
+(function () {
+  const K = {};
+  const $ = (K.$ = (id) => document.getElementById(id));
+  K.esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // Number for display: '—' when missing. f(12.345,2,' V') -> '12.35 V'
+  K.f = (v, d = 1, u = '') => (v == null || !isFinite(v) ? '—' : (+v).toFixed(d) + u);
+  K.css = (v) => getComputedStyle(document.body).getPropertyValue(v).trim();
+  K.NL = '\n';
+
+  // Per-browser preferences (view, night mode, open cards). Never device state.
+  let prefix = 'dev-';
+  K.store = {
+    get(k, d) { try { const v = localStorage.getItem(prefix + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(prefix + k, JSON.stringify(v)); } catch (e) {} },
+  };
+
+  // Time formatting (local time).
+  const p2 = (K.p2 = (n) => String(n).padStart(2, '0'));
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  K.hm = (t) => { const d = new Date(t * 1000); return p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  K.hms = (t) => { const d = new Date(t * 1000); return K.hm(t) + ':' + p2(d.getSeconds()); };
+  K.dm = (t) => { const d = new Date(t * 1000); return d.getDate() + ' ' + MON[d.getMonth()]; };
+  K.stampT = (t) => { const d = new Date(t * 1000); return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
+  K.fileStamp = () => K.stampT(Date.now() / 1000).replace(/[: ]/g, '-');
+  // Elapsed seconds as h:mm:ss / m:ss
+  K.clock = (t, sec) => { t = Math.round(t); const h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
+    return h ? h + ':' + p2(m) + (sec ? ':' + p2(s) : '') : m + ':' + p2(s); };
+
+  K.save = (name, blob) => { const a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(blob);
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+
+  // Reading tile. v and s are HTML: build them with K.f / K.esc. The detail line is also its tooltip (v2): it gets cut off
+  // on narrow screens.
+  K.tile = (k, v, s, cls) => `<div class="tile"><div class="k">${K.esc(k)}</div><div class="v ${cls || ''}">${v}</div><div class="s" title="${String(s || '').replace(/<[^>]*>/g, '').replace(/"/g, '&quot;')}">${s || ''}</div></div>`;
+  K.pill = (id, text, cls) => { const e = $(id); if (!e) return; e.textContent = text; e.className = 'pill' + (cls ? ' ' + cls : ''); };
+  K.badge = (id, text, cls) => { const e = $(id); if (!e) return; e.textContent = text; e.className = 'badge' + (cls ? ' ' + cls : ''); };
+
+  K.getJSON = async (url, timeoutMs = 8000) => {
+    const o = window.AbortSignal && AbortSignal.timeout ? { signal: AbortSignal.timeout(timeoutMs), cache: 'no-store' } : { cache: 'no-store' };
+    const r = await fetch(url, o);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  };
+  K.post = (url, data) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(data).toString() });
+
+  // ------------------------------------------------------------ page setup
+  K.init = function (opts) {
+    prefix = (opts && opts.storePrefix) || prefix;
+    // Red night mode
+    if (K.store.get('night', false)) document.documentElement.setAttribute('data-night', '');
+    if ($('night')) $('night').onclick = () => K.setNight(!document.documentElement.hasAttribute('data-night'));
+    // Collapsible cards remember open/closed
+    const open = new Set(K.store.get('open', []));
+    document.querySelectorAll('details.card').forEach((d) => {
+      if (open.has(d.id)) d.open = true;
+      d.addEventListener('toggle', () => { d.open ? open.add(d.id) : open.delete(d.id); K.store.set('open', [...open]); });
+    });
+    // Pinned bar as soon as the tiles start to scroll off the top (v8: was "entirely off screen", which a one-row tile
+    // strip on a wide screen rarely is). Only the top edge counts: tiles running off the bottom of a short window don't.
+    const tiles = $('tiles'), pw = $('pinwrap');
+    if (tiles && pw) {
+      // a direct check on scroll, not an IntersectionObserver: with display scaling a "fully visible" ratio of 1 may
+      // never be reported, which left the bar showing back at the top. One rect read per event; no frame wait.
+      const check = () => { const on = tiles.getBoundingClientRect().top < -0.5; if (pw.classList.contains('show') !== on) pw.classList.toggle('show', on); };
+      addEventListener('scroll', check, { passive: true });
+      addEventListener('resize', check);
+      check();
+    }
+    // v3: a readings card that shrinks to a sticky mini bar instead (K.miniCard)
+    if (opts && opts.mini) K.miniCard(opts.mini);
+  };
+
+  // v3: readings card (class "rd") that stays at the top and shrinks to its .mm values once the page scrolls
+  // (on below `on` px, off above `off` px: the gap stops it flipping). It shrinks by ~140 px; without a spacer
+  // everything below would move up by that much: a jump on iOS (no scroll anchoring), and elsewhere the anchoring
+  // pulls the page back above the threshold and the card flips back and forth. So a bottom margin keeps its slot
+  // the full height while it is small.
+  K.miniCard = function (id, on = 140, off = 40) {
+    const r = $(id); if (!r) return;
+    const mb = parseFloat(getComputedStyle(r).marginBottom) || 0;
+    let full = 0;
+    const slot = () => { if (!r.classList.contains('mini')) { full = r.offsetHeight; r.style.marginBottom = ''; return; }
+      r.style.marginBottom = (mb + Math.max(0, full - r.offsetHeight)) + 'px'; };
+    addEventListener('scroll', () => { const y = scrollY, m = r.classList.contains('mini');
+      if (y > on && !m) { full = r.offsetHeight; r.classList.add('mini'); slot(); } else if (y < off && m) { r.classList.remove('mini'); slot(); } }, { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(slot).observe(r);
+  };
+  // v5: control forms. K.edits(form, onChange) marks a field data-edited when the user changes it (accent border in a
+  // .ctl form) and returns {fill(vals), dirty(), clear()}. fill never overwrites a field being typed in or edited, so
+  // polling can refresh the form. Fields inside .pref (per-browser preferences) are not tracked.
+  K.edits = function (form, onChange) {
+    const fields = () => [...form.querySelectorAll('input,select,textarea')].filter((el) => !el.closest('.pref'));
+    const dirty = () => fields().some((el) => el.dataset.edited);
+    const tell = () => onChange && onChange(dirty());
+    fields().forEach((el) => el.addEventListener('input', () => { el.dataset.edited = '1'; tell(); }));
+    form.querySelectorAll('.nu>input[type=number]').forEach(K.stepper);
+    return {
+      fill(vals) {
+        for (const [k, v] of Object.entries(vals)) {
+          const el = form.elements[k];
+          if (el && !el.dataset.edited && document.activeElement !== el) el.value = v == null ? '' : String(v);
+        }
+      },
+      dirty,
+      clear() { fields().forEach((el) => delete el.dataset.edited); tell(); },
+    };
+  };
+  // v6: our own up/down arrows for a number in a .nu box (K.edits adds them). The browser's spinner can't be given a
+  // dependable gap from the number (Chrome on Windows ignores its margin), so it is hidden and these sit after the
+  // input with a fixed gap. A click steps by the input's step and fires 'input', like typing; holding repeats.
+  // Always shown, so nothing moves on hover; inert while the input is disabled.
+  K.stepper = function (inp) {
+    if (inp.nextElementSibling && inp.nextElementSibling.classList.contains('st')) return;
+    const st = document.createElement('span');
+    st.className = 'st';
+    st.innerHTML = '<button type="button" tabindex="-1" aria-label="Up" data-d="1"></button>'
+      + '<button type="button" tabindex="-1" aria-label="Down" data-d="-1"></button>';
+    inp.after(st);
+    let t = null;
+    const stop = () => { clearTimeout(t); clearInterval(t); t = null; };
+    const step = (d) => {
+      if (inp.disabled || inp.readOnly) return;
+      try { d > 0 ? inp.stepUp() : inp.stepDown(); } catch (e) { return; }
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    st.querySelectorAll('button').forEach((b) => {
+      const d = +b.dataset.d;
+      b.addEventListener('pointerdown', (e) => {
+        if (e.button) return;
+        e.preventDefault(); stop(); step(d);
+        t = setTimeout(() => { t = setInterval(() => step(d), 70); }, 450);
+      });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, stop));
+      b.addEventListener('click', (e) => { if (e.detail === 0) step(d); });  // keyboard / assistive "click"
+    });
+  };
+  // v5: "Ask before switching off": binds a checkbox to a per-browser preference (on by default) and returns
+  // ask(what, note) -> true to go ahead. Switching off can cut a running session, so it says what loses power.
+  K.askOff = function (box, key = 'askOff') {
+    box.checked = K.store.get(key, true);
+    box.onchange = () => K.store.set(key, box.checked);
+    return (what, note) => !box.checked || confirm(`Switch ${what} off?` + (note ? '\n\n' + note : ''));
+  };
+  K.onNight = [];
+  K.setNight = (on) => {
+    on ? document.documentElement.setAttribute('data-night', '') : document.documentElement.removeAttribute('data-night');
+    K.store.set('night', on);
+    K.onNight.forEach((fn) => fn(on));
+  };
+
+  // "New version: reload" pill when the device runs a different build than the page came from.
+  let BUILD = '';
+  K.versionWatch = (build, pillId = 'upd') => { if (!build) return; if (!BUILD) BUILD = build; else if (build != BUILD && $(pillId)) $(pillId).style.display = ''; };
+
+  // Devices without a clock: send the browser's time (at most once a minute) until they have one.
+  let clockPushAt = 0;
+  K.pushClock = (hasClock, url = '/time') => {
+    if (hasClock || Date.now() - clockPushAt < 60000) return;
+    clockPushAt = Date.now();
+    K.post(url, { t: (Date.now() / 1000).toFixed(3) }).catch(() => {});
+  };
+
+  // ------------------------------------------------------------ WiFi card (standard ids: scanb scanst nets wf)
+  // Device: GET /wifi/scan?start=1 starts an async scan; GET /wifi/scan -> {running, list:[{ssid,rssi,ch,open}], current}
+  const bars = (r) => (r > -55 ? '▂▄▆█' : r > -67 ? '▂▄▆_' : r > -78 ? '▂▄__' : '▂___');
+  // v3 options: other: true adds "Other / hidden network…" (shows #ssbox, which holds the SSID field);
+  // submit(form): send it yourself (e.g. a JSON post) instead of the form post; say(msg): instead of alert().
+  K.wifiCard = function (opts = {}) {
+    const url = opts.url || '/wifi/scan', say = opts.say || alert;
+    const OTHER = '<option value="__other">Other / hidden network…</option>';
+    const other = () => { if (!opts.other) return; const o = $('nets').value == '__other'; if ($('ssbox')) $('ssbox').style.display = o ? '' : 'none'; if (o) $('wf').ssid.value = ''; };
+    const fail = () => { $('scanb').disabled = false; $('scanst').textContent = 'Scan failed, try again'; };
+    const poll = (k) => K.getJSON(url).then((d) => {
+      if (d.running && k < 25) return setTimeout(() => poll(k + 1), 800);
+      $('scanb').disabled = false;
+      if (!d.list) return fail();
+      $('scanst').textContent = d.list.length + ' networks found';
+      $('nets').innerHTML = '<option value="">(pick a network)</option>' + d.list.map((x) =>
+        `<option value="${K.esc(x.ssid)}">${K.esc(x.ssid)}  ${bars(x.rssi)} ${x.rssi} dBm · ch ${x.ch}${x.open ? ' · open' : ''}${x.ssid == d.current ? ' · saved' : ''}</option>`).join('') + (opts.other ? OTHER : '');
+      other();
+    }).catch(fail);
+    $('scanb').onclick = () => { $('scanb').disabled = true; $('scanst').textContent = 'Scanning…'; fetch(url + '?start=1').then(() => setTimeout(() => poll(0), 1500)).catch(fail); };
+    $('nets').onchange = (e) => { other(); if (e.target.value && e.target.value != '__other') { $('wf').ssid.value = e.target.value; $('wf').pass.focus(); } };
+    $('wf').onsubmit = () => {
+      const F = $('wf'), p = F.pass.value;
+      if (!F.ssid.value.trim()) { say('Choose a network first.'); return false; }
+      if (p && (p.length < 8 || p.length > 63)) { say('WiFi password: 8–63 characters, or empty for an open network.'); return false; }
+      if (!confirm(`Join "${F.ssid.value}" and restart?` + (opts.fallback ? ' ' + opts.fallback : ''))) return false;
+      if (!opts.submit) return true;
+      opts.submit(F);
+      return false;
+    };
+  };
+
+  // ------------------------------------------------------------ console card (ids: cmd cmdb cmdout)
+  K.consoleCard = function (url = '/cmd', after) {
+    const send = async () => {
+      const c = $('cmd').value.trim();
+      if (!c) return;
+      try { const r = await K.post(url, { cmd: c }); $('cmdout').textContent = (r.ok ? '' : 'HTTP ' + r.status + ': ') + (await r.text()); }
+      catch (e) { $('cmdout').textContent = 'Request failed'; }
+      if (after) after();
+    };
+    $('cmdb').onclick = send;
+    $('cmd').addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+  };
+
+  // ------------------------------------------------------------ report (v3)
+  // One self-contained HTML file: the page's CSS, o.css, o.body and, with o.chart, a working copy of the chart.
+  // o.chart = {cfg, records, zoom, keys}: cfg is a function returning the K.chart options that uses nothing but K
+  // (it is copied into the file as source), records the chart's records, zoom its zoom, keys the series to show
+  // (chips). The body needs the chart elements (canvas#ch in .cw, #tip, and #lg / #zr as wanted). The kit's own
+  // script is copied from the page (<script id="kitjs">, template.html).
+  const BS = String.fromCharCode(92), scriptSafe = (t) => t.replace(/<\/(script)/gi, '<' + BS + '/$1'), jsonSafe = (v) => JSON.stringify(v).replace(/</g, BS + 'u003c');
+  K.report = function (o) {
+    const css = [...document.querySelectorAll('style')].map((e) => e.textContent).join(K.NL);
+    let js = '';
+    if (o.chart) {
+      const c = o.chart, cfg = Object.assign({ persist: false }, c.keys ? { chips: c.keys } : {});
+      js = '<script>' + scriptSafe(($('kitjs') || { textContent: '' }).textContent) + '<\/script><script>(function(){var C=K.chart(Object.assign((' +
+        scriptSafe(c.cfg.toString()) + ')(),' + jsonSafe(cfg) + '));C.set(' + jsonSafe(c.records) + ');' +
+        (c.zoom ? 'C.zoom(' + JSON.stringify(c.zoom) + ');' : '') + '})()<\/script>';
+    }
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' +
+      K.esc(o.title) + '</title><style>' + css + (o.css || '') + '</style></head><body>' + o.body + js + '</body></html>';
+  };
+
+  window.K = K;
+})();
+</script>
+<script id="js-code">/* The time codes, ported from watchdcf.py for the browser-only page. Runs in the page, in the audio
+   thread and in node (tests), so it uses nothing but the language itself. */
+globalThis.WatchCode = (() => {
+  const DAY = 86400;
+  const utc = (y, mo, d, h) => Date.UTC(y, mo - 1, d, h) / 1000;
+  const date = (t) => { const d = new Date(t * 1000);
+    return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), wd: d.getUTCDay() }; };
+  const sunday = (y, mo, n) => {                    // n-th Sunday of the month (0 = first), -1 = last
+    const first = 1 + (7 - new Date(Date.UTC(y, mo - 1, 1)).getUTCDay()) % 7;
+    if (n >= 0) return first + 7 * n;
+    const days = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+    return first + 7 * Math.floor((days - first) / 7);
+  };
+  const euDst = (t) => { const y = date(t).y; return t >= utc(y, 3, sunday(y, 3, -1), 1) && t < utc(y, 10, sunday(y, 10, -1), 1); };
+  const usDst = (t) => { const y = date(t).y; return t >= utc(y, 3, sunday(y, 3, 1), 9) && t < utc(y, 11, sunday(y, 11, 0), 8); };
+
+  const put = (b, at, value, weights) => {
+    const order = weights.map((w, i) => [w, i]).sort((x, y) => y[0] - x[0]);
+    for (const [w, i] of order) { b[at + i] = value >= w ? 1 : 0; if (value >= w) value -= w; }
+  };
+  const sum = (b, from, to) => b.slice(from, to).reduce((x, y) => x + y, 0);
+  const zeros = () => Array(60).fill(0);
+  const reduced = (n) => '0'.repeat(n) + '1'.repeat(10 - n);     // reduced for the first n tenths of the second
+  const full = (n) => '1'.repeat(n) + '0'.repeat(10 - n);
+  const yday = (t) => Math.floor((t - utc(date(t).y, 1, 1, 0)) / DAY) + 1;
+  const LSB = [1, 2, 4, 8, 10, 20, 40, 80], MSB = [80, 40, 20, 10, 8, 4, 2, 1];
+
+  function dcf77(m0, off) {
+    const e = m0 + 60, dst = off === null && euDst(e), b = zeros();
+    const t = date(e + (off === null ? (dst ? 7200 : 3600) : Math.trunc(off * 3600)));
+    b[16] = +(off === null && euDst(e) !== euDst(e + 3600));
+    b[17] = +dst; b[18] = +!dst; b[20] = 1;
+    put(b, 21, t.mi, LSB.slice(0, 7)); b[28] = sum(b, 21, 28) & 1;
+    put(b, 29, t.h, LSB.slice(0, 6)); b[35] = sum(b, 29, 35) & 1;
+    put(b, 36, t.d, LSB.slice(0, 6)); put(b, 42, t.wd || 7, [1, 2, 4]);
+    put(b, 45, t.mo, LSB.slice(0, 5)); put(b, 50, t.y % 100, LSB); b[58] = sum(b, 36, 58) & 1;
+    return b.map((x, i) => reduced(i === 59 ? 0 : x ? 2 : 1));
+  }
+
+  function msf(m0, off) {
+    const e = m0 + 60, dst = off === null && euDst(e), a = zeros(), b = zeros();
+    const t = date(e + (off === null ? (dst ? 3600 : 0) : Math.trunc(off * 3600)));
+    put(a, 17, t.y % 100, MSB); put(a, 25, t.mo, MSB.slice(3)); put(a, 30, t.d, MSB.slice(2));
+    put(a, 36, t.wd, [4, 2, 1]); put(a, 39, t.h, MSB.slice(2)); put(a, 45, t.mi, MSB.slice(1));
+    for (let i = 53; i < 59; i++) a[i] = 1;
+    b[53] = +(off === null && euDst(m0) !== euDst(m0 + 3660));
+    b[54] = 1 - (sum(a, 17, 25) & 1); b[55] = 1 - (sum(a, 25, 36) & 1);
+    b[56] = 1 - (sum(a, 36, 39) & 1); b[57] = 1 - (sum(a, 39, 52) & 1); b[58] = +dst;
+    return a.map((x, i) => (i ? '0' + (1 - x) + (1 - b[i]) + '1111111' : reduced(5)));
+  }
+
+  // minute, hour and day of year: the same in WWVB and JJY
+  function common(b, t) {
+    const n = yday(t), d = date(t);
+    put(b, 1, Math.floor(d.mi / 10) * 10, [40, 20, 10]); put(b, 5, d.mi % 10, [8, 4, 2, 1]);
+    put(b, 12, Math.floor(d.h / 10) * 10, [20, 10]); put(b, 15, d.h % 10, [8, 4, 2, 1]);
+    put(b, 22, Math.floor(n / 100) * 100, [200, 100]); put(b, 25, Math.floor(n % 100 / 10) * 10, [80, 40, 20, 10]);
+    put(b, 30, n % 10, [8, 4, 2, 1]);
+    return d;
+  }
+  const marker = (i) => i === 0 || i % 10 === 9;
+
+  function wwvb(m0, off) {
+    const b = zeros(), d = common(b, m0 + (off === null ? 0 : Math.trunc((off + 7) * 3600))), day0 = m0 - m0 % DAY;
+    b[36] = b[38] = 1;
+    put(b, 45, Math.floor(d.y % 100 / 10) * 10, [80, 40, 20, 10]); put(b, 50, d.y % 10, [8, 4, 2, 1]);
+    b[55] = +(new Date(Date.UTC(d.y, 2, 0)).getUTCDate() === 29);
+    if (off === null) { b[57] = +usDst(day0 + DAY); b[58] = +usDst(day0); }
+    return b.map((x, i) => reduced(marker(i) ? 8 : x ? 5 : 2));
+  }
+
+  function jjy(m0, off) {
+    const b = zeros(), d = common(b, m0 + Math.trunc((off === null ? 9 : off) * 3600));
+    b[36] = sum(b, 12, 19) & 1; b[37] = sum(b, 1, 9) & 1;
+    put(b, 41, Math.floor(d.y % 100 / 10) * 10, [80, 40, 20, 10]); put(b, 45, d.y % 10, [8, 4, 2, 1]);
+    put(b, 50, d.wd, [4, 2, 1]);
+    return b.map((x, i) => full(marker(i) ? 2 : x ? 5 : 8));
+  }
+
+  function bpc(m0, off) {
+    const t = date(m0 + Math.trunc((off === null ? 8 : off) * 3600)), y = t.y % 100, wd = t.wd || 7, out = [];
+    const odd = (q) => q.reduce((n, x) => n + (x & 1) + (x >> 1), 0) & 1;
+    for (let k = 0; k < 3; k++) {
+      const h = t.h % 12;
+      const p = [k, 0, h >> 2, h & 3, t.mi >> 4, t.mi >> 2 & 3, t.mi & 3, wd >> 2, wd & 3];
+      const q = [t.d >> 4, t.d >> 2 & 3, t.d & 3, t.mo >> 2, t.mo & 3, y >> 4 & 3, y >> 2 & 3, y & 3];
+      out.push(reduced(0), ...[...p, 2 * (t.h >= 12) + odd(p), ...q, 2 * (y >> 6) + odd(q)].map((x) => reduced(x + 1)));
+    }
+    return out;
+  }
+
+  const P = {   // carrier Hz, frame function, reduced level
+    dcf77: [77500, dcf77, 0.15], msf: [60000, msf, 0], wwvb: [60000, wwvb, 0.14],
+    jjy40: [40000, jjy, 0.1], jjy60: [60000, jjy, 0.1], bpc: [68500, bpc, 0.316],
+  };
+  return {
+    P,
+    // off: hours from UTC to send, or null for the station's own time
+    frame: (proto, m0, off) => P[proto][1](m0, off),
+    stationOffset(proto, t, off) {
+      if (off !== null) return Math.trunc(off * 3600);
+      if (proto === 'wwvb') return 0;
+      if (proto === 'dcf77' || proto === 'msf') return 3600 * ((proto === 'dcf77') + euDst(t));
+      return 3600 * (proto === 'bpc' ? 8 : 9);
+    },
+    // What this sample rate can send: the carrier itself, or carrier/3, /5, ... whose harmonic is the carrier.
+    // 0.45: stay clear of the output filter just below half the sample rate.
+    tone(proto, rate) {
+      const f = P[proto][0];
+      if (f < rate / 2) return { hz: f, n: 1 };
+      let n = 3;
+      while (f / n > 0.45 * rate) n += 2;
+      return { hz: f / n, n };
+    },
+  };
+})();
+</script>
+<script id="js-worklet" type="text/plain">/* Audio thread of the browser-only page: makes the signal sample by sample, so a throttled background tab
+   doesn't disturb it. Silent until the page has sent t0, the time at which audio sample 0 is heard. */
+registerProcessor('watch-signal', class extends AudioWorkletProcessor {
+  constructor({ processorOptions: o }) {
+    super();
+    this.o = o;
+    this.t0 = o.t0 ?? null;
+    this.phase = 0; this.minute = null; this.bits = ''; this.pos = null;
+    this.low = WatchCode.P[o.proto][2];
+    this.port.onmessage = ({ data }) => {              // jump to a new time, or follow small drifts smoothly
+      this.t0 = this.t0 === null || Math.abs(data - this.t0) > 0.5 ? data : this.t0 + 0.1 * (data - this.t0);
+    };
+  }
+
+  process(_, [out]) {
+    if (this.t0 === null) return true;
+    const { o } = this, L = out[0], R = out[1], ramp = 0.002, step = 1 / (ramp * sampleRate);
+    for (let i = 0; i < L.length; i++) {
+      const t = this.t0 + (currentFrame + i) / sampleRate + ramp / 2;   // half a ramp early: edges are centred
+      const m = Math.floor(t / 60);
+      if (m !== this.minute) { this.minute = m; this.bits = WatchCode.frame(o.proto, m * 60, o.offset).join(''); }
+      const on = this.bits[Math.min(599, Math.floor((t - m * 60) * 10))] === '1' ? 1 : 0;
+      this.pos = this.pos === null ? on : Math.min(1, Math.max(0, this.pos + (on ? step : -step)));
+      const env = this.low + (1 - this.low) * (this.pos - Math.sin(2 * Math.PI * this.pos) / (2 * Math.PI));
+      this.phase = (this.phase + o.hz / sampleRate) % 1;
+      L[i] = o.volume * env * Math.sin(2 * Math.PI * this.phase);
+      if (R) R[i] = o.bridged ? -L[i] : L[i];
+    }
+    return true;
+  }
+});
+</script>
+<script id="js-backend">/* Browser-only page: does in the browser what webui.py does on a computer. Same answers, so device.js is shared. */
+window.BACKEND = (() => {
+  const code = (id) => document.getElementById(id).textContent;
+  const perf = () => performance.now() / 1000;
+
+  // ---- time: the Date header of our own web server, which only has whole seconds. Each answer says the server's
+  // clock was within one second of a known moment; asking right when a second should turn over halves the doubt.
+  const clock = { off: null, err: null, source: '', base: 0, busy: false };
+  const wall = () => Date.now() / 1000 - perf();       // changes when the device slept or its clock was set
+  const now = () => perf() + clock.off;
+  async function sync() {
+    if (clock.busy) return;
+    clock.busy = true;
+    let lo = -Infinity, hi = Infinity, rtt = 0.1;
+    try {
+      for (let i = 0; i < 12; i++) {
+        if (hi - lo < Infinity) {
+          const p = perf() + rtt / 2, frac = ((p + (lo + hi) / 2) % 1 + 1) % 1;
+          await new Promise((r) => setTimeout(r, (1 - frac) * 1000));
+        }
+        const sent = perf();
+        const r = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(5000) });
+        const got = perf(), d = Date.parse(r.headers.get('Date')) / 1000;
+        if (!r.ok || !isFinite(d)) throw new Error('no time in the answer');
+        rtt = got - sent;
+        const l = d - got, h = d + 1 - sent;
+        if (l > hi || h < lo) { lo = l; hi = h; } else { lo = Math.max(lo, l); hi = Math.min(hi, h); }
+        if (hi - lo < rtt + 0.03) break;
+      }
+      clock.off = (lo + hi) / 2; clock.err = (hi - lo) / 2;
+      clock.source = `${location.host}, within ${Math.max(1, Math.round(clock.err * 1000))} ms`;
+    } catch (e) {
+      if (clock.off === null || !clock.source || Math.abs(wall() - clock.base) > 0.25) { clock.off = wall(); clock.source = ''; clock.err = null; }
+    }
+    clock.base = wall();
+    clock.busy = false;
+  }
+  sync();
+  setInterval(sync, 15 * 60 * 1000);
+
+  // ---- sound
+  let ctx = null, node = null, playing = null, error = '', timer = null, wake = null, hw = 0;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const offset = (o) => (o == null || o === 'auto' ? null : +o);
+
+  // time at which audio sample 0 left (or would have left) the output
+  function anchor() {
+    let c = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0), p = perf();
+    const s = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+    if (s && s.performanceTime > 0 && Math.abs(s.contextTime - ctx.currentTime) < 2 && Math.abs(s.performanceTime / 1000 - p) < 2) { c = s.contextTime; p = s.performanceTime / 1000; }
+    return p + clock.off - c;
+  }
+
+  async function stop() {
+    const c = ctx;
+    ctx = node = playing = null;
+    clearInterval(timer);
+    if (wake) { wake.release().catch(() => {}); wake = null; }
+    if (c) await c.close();
+  }
+
+  async function start(f) {
+    if (!AC || !window.AudioWorkletNode) throw new Error('This browser is too old to make the signal. Update it or try another one.');
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';   // iPhone: play with the silent switch on
+    const c = ctx = new AC({ latencyHint: 'playback' });                   // created during the tap, or browsers block it
+    const url = URL.createObjectURL(new Blob([code('js-code'), code('js-worklet')], { type: 'text/javascript' }));
+    try {
+      await Promise.all([c.resume(), c.audioWorklet.addModule(url)]);
+      const tone = WatchCode.tone(f.protocol, c.sampleRate);
+      node = new AudioWorkletNode(c, 'watch-signal', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: {
+        proto: f.protocol, offset: offset(f.offset), hz: tone.hz, volume: f.volume / 100, bridged: f.bridged === '1' } });
+      node.connect(c.destination);
+    } catch (e) { await stop(); throw e; } finally { URL.revokeObjectURL(url); }
+    playing = { protocol: f.protocol, rate: c.sampleRate, offset: offset(f.offset) };
+    hw = c.sampleRate; error = '';
+    const n = node, tell = () => { if (ctx === c && c.state === 'running' && c.currentTime > 0.2) n.port.postMessage(anchor()); };
+    timer = setInterval(tell, 500);
+    c.onstatechange = () => { if (ctx === c && c.state !== 'running') { stop(); error = 'The browser stopped the sound. Keep this page open and press Start again.'; } };
+    if (navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { if (ctx === c) wake = w; else w.release(); }).catch(() => {});
+  }
+
+  return {
+    web: true,
+    async devices() {                                    // the browser plays at the rate the system's output runs at
+      if (!AC) return [];
+      const c = new AC(); hw = c.sampleRate; await c.close();
+      return [{ id: 0, name: "This device's sound output", api: `${hw / 1000} kHz`, rates: [hw], exclusive: [] }];
+    },
+    tone: (proto) => (hw ? WatchCode.tone(proto, hw) : null),
+    rate: () => hw,
+    async send(action, f) {
+      try { await (action === 'start' ? start(f) : stop()); if (action === 'stop') error = ''; return { ok: true }; }
+      catch (e) { return { ok: false, error: 'The sound could not start: ' + e.message }; }
+    },
+    async status(q) {
+      if (clock.off !== null && !clock.busy && Math.abs(wall() - clock.base) > 0.25) sync();
+      const s = { running: !!playing, playing, error, note: '', ready: clock.off !== null };
+      if (!s.ready) return s;
+      const t = now(), proto = playing ? playing.protocol : q.get('protocol'), off = playing ? playing.offset : offset(q.get('offset'));
+      const m0 = Math.floor(t / 60) * 60;
+      return Object.assign(s, { now: t, ntp: clock.source, pc_off_ms: Math.round(1000 * (t - Date.now() / 1000)), err_ms: 1000 * (clock.err || 0),
+        protocol: proto, m0, frame: WatchCode.frame(proto, m0, off), station_offset: WatchCode.stationOffset(proto, t, off) });
+    },
+  };
+})();
+</script>
+<script>(() => {
+  // Browser-only page: ui/web/backend.js makes the signal. Otherwise webui.py on the computer does.
+  const B = window.BACKEND || {
+    status: (q) => K.getJSON('/status.json?' + q),
+    devices: (rescan) => K.getJSON('/devices.json' + (rescan ? '?rescan=1' : ''), 30000),
+    async send(action, data) { const r = await K.post('/' + action, data); return { ok: r.ok, error: (await r.json()).error }; },
+  };
+  const $ = K.$, form = $('form');
+  K.init({ storePrefix: 'watchdcf-' });
+
+  // zones: home time zones (standard time) of a watch that listens to the station.
+  // std: the station's own zone, city: a home city in it, dst: the signal follows daylight saving.
+  const STATIONS = [
+    { id: 'dcf77', name: 'Germany (DCF77)', where: 'Mainflingen', khz: 77.5, home: 'Home zone +0, +1, +2', zones: [0, 1, 2], std: 1, city: 'Berlin', dst: true },
+    { id: 'msf', name: 'England (MSF)', where: 'Anthorn', khz: 60, home: 'Home zone +0, +1, +2', zones: [0, 1, 2], std: 0, city: 'London', dst: true },
+    { id: 'bpc', name: 'China (BPC)', where: 'Shangqiu', khz: 68.5, home: 'Home zone +8', zones: [8], std: 8, city: 'Hong Kong' },
+    { id: 'jjy40', name: 'Japan (JJY 40)', where: 'Fukushima', khz: 40, home: 'Home zone +9', zones: [9], std: 9, city: 'Tokyo' },
+    { id: 'jjy60', name: 'Japan (JJY 60)', where: 'Fukuoka/Saga', khz: 60, home: 'Home zone +9', zones: [9], std: 9, city: 'Tokyo' },
+    { id: 'wwvb', name: 'United States (WWVB)', where: 'Fort Collins', khz: 60, home: 'Home zone −8 to −5', zones: [-8, -7, -6, -5], std: null, city: 'Denver', dst: true },
+  ];
+  const station = (id) => STATIONS.find((s) => s.id === id);
+  const offName = (h) => 'UTC' + (h < 0 ? '−' : '+') + Math.floor(Math.abs(h)) + (h % 1 ? ':' + Math.round(Math.abs(h) % 1 * 60) : '');
+
+  // This browser's time zone: standard offset, offset now, and whether it uses daylight saving at all.
+  function myZone(d = new Date()) {
+    const at = (m) => -new Date(d.getFullYear(), m, 1).getTimezoneOffset() / 60;
+    return { std: Math.min(at(0), at(6)), now: -d.getTimezoneOffset() / 60, dst: at(0) !== at(6) };
+  }
+  // Where nothing is in range, JJY 40 is the easiest: lowest frequency, deep modulation, no daylight saving.
+  const suggest = (z) => (STATIONS.find((s) => s.zones.includes(z.std)) || station('jjy40')).id;
+
+  // "+8", "-3:30", "5.75", "UTC+8" -> hours, or null when it isn't an offset
+  function parseUtc(text) {
+    const m = /^(?:utc|gmt)?([+-]?)(\d{1,2})(?::([0-5]\d)|(\.\d+))?$/i.exec(text.replace(/\s/g, '').replace('−', '-'));
+    if (!m) return null;
+    const h = (m[1] === '-' ? -1 : 1) * (+m[2] + (m[3] ? m[3] / 60 : +(m[4] || 0)));
+    return h >= -12 && h <= 14 ? h : null;
+  }
+
+  // What to set on the watch. offset: 'auto' (the station's own time), or the hours from UTC to send, DST included.
+  // Don't count on a watch converting the time when its home city is changed after receiving: one user's stayed on
+  // Japan time. So a custom time goes with the station's home city, and stays there. Returns [text, class].
+  function zoneAdvice(s, offset, z) {
+    if (offset === null) return ['Type the UTC offset as hours, for example +8, -3:30 or 5:45.', 'bad'];
+    if (offset !== 'auto') {
+      const other = offset !== z.now;
+      return [(other ? `This sends ${offName(offset)}, but this device is on ${offName(z.now)}. ` : '')
+        + `Set the watch's home city to ${s.city} with daylight saving off, and leave it there. It will show ${other ? 'the time sent' : 'your time'}; its world times will be off.`
+        + (z.dst ? ' Repeat this when your clocks change.' : ''), other ? 'warn' : ''];
+    }
+    if (s.zones.includes(z.std)) {
+      return [`Your time zone (${offName(z.now)}) uses this station. Set the watch's home city to your own and it will show your time.`
+        + (s.dst && !z.dst ? ' Your area has no daylight saving, so turn it off on the watch.' : ''), ''];
+    }
+    return [`This station's own time is not yours (${offName(z.now)}), so the watch may be hours off. Choose "My location" to send your time.`, 'warn'];
+  }
+  K.zone = { myZone, suggest, parseUtc, advice: (id, offset, z) => zoneAdvice(station(id), offset, z) };
+
+  $('stations').innerHTML = STATIONS.map((s) =>
+    `<label><input type="radio" name="protocol" value="${s.id}"><b>${s.name}</b><span>${s.home}</span><span>${s.where}, ${s.khz} kHz</span></label>`).join('');
+
+  // Remember choices in this browser; first visit: the station for this computer's time zone.
+  const saved = K.store.get('form', B.web ? { volume: 100 } : {});
+  form.elements.protocol.value = station(saved.protocol) ? saved.protocol : suggest(myZone());
+  for (const k of ['volume', 'exclusive', 'bridged', 'rate']) if (saved[k] != null) form.elements[k].value = saved[k];
+  $('tmode').value = saved.tmode || (station(form.elements.protocol.value).zones.includes(myZone().std) ? 'station' : 'location');
+  K.stepper($('volume'));
+
+  let devices = [], st = {}, clockDiff = 0, busy = false, online = false, frameKey = '';
+  const val = (k) => form.elements[k].value;
+  const device = () => devices.find((d) => String(d.id) === $('device').value);
+  const signed = (h) => offName(h).slice(3).replace('−', '-');
+
+  // The offset to send: 'auto', hours, or null while the typed one isn't valid
+  function offset() {
+    if (val('tmode') === 'station') return 'auto';
+    if (val('tmode') === 'location') return myZone().now;
+    const h = parseUtc(val('utc'));
+    return h === null ? null : h + +val('dst');
+  }
+
+  // The offset fields always show what is being sent; they can be edited in Manual only.
+  function timeFields() {
+    const mode = val('tmode'), z = myZone(), s = station(val('protocol'));
+    if (mode === 'manual') return;
+    let std = z.std, now = z.now;
+    if (mode === 'station') {
+      std = s.std || 0;
+      now = st.protocol === s.id && st.station_offset != null && !st.running ? st.station_offset / 3600 : std;
+    }
+    $('utc').value = signed(std); $('dst').value = now > std ? '1' : '0';
+  }
+  const devKey = (d) => d.api + '|' + d.name;
+  const usable = (d, rate) => (d.wasapi && val('exclusive') === '1' ? d.exclusive : d.rates).includes(rate) && !d.mixer;
+  const best = (d) => (!usable(d, 192000) ? 0 : d.wasapi ? 2 : 1);
+
+  function remember() {
+    const f = { device: device() ? devKey(device()) : saved.device };
+    for (const k of ['protocol', 'tmode', 'volume', 'exclusive', 'bridged', 'rate']) f[k] = val(k);
+    if (f.tmode === 'manual') { f.utc = val('utc'); f.dst = val('dst'); }
+    Object.assign(saved, f);
+    K.store.set('form', f);
+  }
+
+  function showDevices() {
+    if (B.web) {
+      $('device').innerHTML = devices.map((d) => `<option value="${d.id}">${K.esc(d.name)} (${d.api})</option>`).join('') || '<option value="">This browser has no sound output</option>';
+      return devNote();
+    }
+    const cur = $('device').value || String((devices.find((d) => devKey(d) === saved.device) || {}).id ?? '');
+    const list = [...devices].sort((a, b) => best(b) - best(a));
+    const opt = (d) => `<option value="${d.id}">${K.esc(d.name)} (${K.esc(d.api.replace('Windows ', ''))})</option>`;
+    const good = list.filter(best), rest = list.filter((d) => !best(d));
+    $('device').innerHTML = !list.length ? '<option value="">No sound outputs found</option>'
+      : (good.length ? `<optgroup label="192 kHz">${good.map(opt).join('')}</optgroup>` : '')
+      + (rest.length ? `<optgroup label="Probably not suitable">${rest.map(opt).join('')}</optgroup>` : '');
+    if (list.some((d) => String(d.id) === cur)) $('device').value = cur;
+    devNote();
+  }
+
+  function devNote() {
+    const d = device(), n = $('devNote'), rate = +val('rate');
+    let t = '', c = '';
+    if (B.web && d) {
+      const s = station(val('protocol')), tone = B.tone(s.id), k = (x) => +(x / 1000).toFixed(2) + ' kHz';
+      if (tone.n === 1) t = `Runs at ${k(B.rate())}, fast enough to send the real ${k(tone.hz)} signal.`;
+      else {
+        t = `Runs at ${k(B.rate())}, too slow for ${s.khz} kHz. It will play ${k(tone.hz)} and rely on a weak harmonic leaking out at ${s.khz} kHz, which often doesn't work. If you can, set the output to 192 kHz in the system's sound settings.`;
+        c = 'warn';
+      }
+    } else if (!d) t = devices.length ? '' : 'Plug in a sound card and press "Find devices again".';
+    else if (d.mixer) { t = 'Windows resamples this output, which usually removes the signal. Pick a WASAPI or WDM-KS one if you can.'; c = 'warn'; }
+    else if (!usable(d, rate)) { t = `This output doesn't accept ${rate / 1000} kHz` + (d.wasapi && val('exclusive') !== '1' ? '. Try turning exclusive mode on.' : '.'); c = 'warn'; }
+    else t = `Accepts ${rate / 1000} kHz.`;
+    n.textContent = t; n.className = 'msg ' + c;
+  }
+
+  async function loadDevices(rescan) {
+    $('rescan').disabled = true;
+    try { devices = await B.devices(rescan); showDevices(); }
+    catch (e) { $('devNote').textContent = 'Could not list the sound devices: ' + e.message; $('devNote').className = 'msg bad'; }
+    controls();
+  }
+
+  function message(t, c) { $('msg').textContent = t; $('msg').className = 'msg ' + (c || ''); }
+
+  function controls() {
+    const run = !!st.running, off = run || busy || !online;
+    for (const el of form.elements) if (el !== $('go') && el.type !== 'button') el.disabled = off;
+    $('utc').disabled = $('dst').disabled = off || val('tmode') !== 'manual';
+    if (device() && !device().wasapi) $('exclusive').disabled = true;
+    $('rescan').disabled = off;
+    $('go').disabled = busy || !online || (!run && (!st.ready || !device() || offset() === null));
+    $('go').textContent = run ? 'Stop' : 'Start sending';
+    $('go').classList.toggle('stop', run);
+  }
+
+  form.addEventListener('change', (e) => {
+    if (e.target === $('tmode') && val('tmode') === 'manual' && saved.utc != null) { $('utc').value = saved.utc; $('dst').value = saved.dst; }
+    timeFields(); remember(); devNote(); controls(); poll();
+  });
+  $('utc').addEventListener('input', () => { controls(); tick(); });
+  $('rescan').onclick = () => loadDevices(true);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const run = st.running;
+    // read before controls() disables the fields
+    const data = { protocol: val('protocol'), device: val('device'), volume: val('volume'), rate: val('rate'), bridged: val('bridged'),
+      offset: offset(), exclusive: device() && device().wasapi ? val('exclusive') : '0' };
+    busy = true; message(run ? 'Stopping…' : 'Starting…'); controls();
+    try {
+      const r = await B.send(run ? 'stop' : 'start', run ? {} : data);
+      message(r.ok ? (run ? 'Stopped.' : 'Sending. Start a manual receive on the watch now.') : r.error, r.ok ? '' : 'bad');
+    } catch (err) { message('No answer from WatchDCF. Is it still running?', 'bad'); }
+    busy = false;
+    await poll();
+    controls();
+  };
+
+  async function poll() {
+    try {
+      const q = new URLSearchParams({ protocol: val('protocol'), offset: offset() ?? 'auto' });
+      const was = st.running;
+      st = await B.status(q);
+      if (!online && $('msg').classList.contains('bad')) message('');
+      online = true;
+      if (st.ready) clockDiff = st.now - Date.now() / 1000;
+      if (st.running && form.elements.protocol.value !== st.playing.protocol) form.elements.protocol.value = st.playing.protocol;
+      if (st.error) message(st.error, 'bad');
+      else if (st.running && !was && !busy && !$('msg').textContent) message('Sending.');
+    } catch (e) { online = false; st = {}; message(e.message === 'HTTP 403' ? 'WatchDCF was restarted. Open the new phone link shown on the computer.' : 'No answer from WatchDCF. Is it still running?', 'bad'); }
+    phone(); timeFields(); controls(); drawFrame(); tick();
+  }
+
+  const onPC = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  let phoneKey = null;
+  function phone() {
+    const links = st.phone, key = JSON.stringify(links || 0);
+    if (!online || key === phoneKey) return;
+    phoneKey = key;
+    if (!onPC) $('d-phone').style.display = 'none';
+    $('phoneNote').textContent = links ? 'On the same WiFi, open this address in the phone\'s browser. The computer still makes the signal; the phone is the remote control.'
+      : 'To control this from a phone on the same WiFi, close WatchDCF and start it with: py webui.py --phone';
+    $('phoneLinks').innerHTML = (links || []).map((l) => `<a href="${K.esc(l)}">${K.esc(l)}</a>`).join('');
+  }
+
+  function drawFrame() {
+    const key = st.frame ? st.frame.join('') : '';
+    if (key === frameKey) return;
+    frameKey = key;
+    $('strip').innerHTML = (st.frame || Array(60).fill('')).map((s, i) => {
+      const stops = [...s].map((c, k) => `var(${c === '1' ? '--acc' : '--grid'}) ${k * 10}% ${k * 10 + 10}%`).join(',');
+      return `<div title="Second ${i}"${s ? ` style="background:linear-gradient(90deg,${stops})"` : ''}></div>`;
+    }).join('');
+  }
+
+  const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function tick() {
+    const now = Date.now() / 1000 + clockDiff, ok = online && st.ready, s = station(st.protocol);
+    K.pill('air', !online ? 'Offline' : st.running ? 'Sending' : 'Not sending', !online ? 'bad' : st.running ? 'ok' : '');
+    K.pill('ntp', !ok ? 'Getting time…' : st.ntp ? 'Internet time' : B.web ? 'Device clock only' : 'PC clock only', ok && st.ntp ? 'ok' : 'warn');
+    $('ntp').title = !ok ? '' : st.ntp ? st.ntp : 'No time server answered, so this device\'s own clock is used. It may be off.';
+    const iso = (t) => new Date(t * 1000).toISOString();
+    const sent = ok && s ? now + st.station_offset : null;
+    const near = Math.max(20, Math.ceil(st.err_ms || 0));
+    const h = s ? st.station_offset / 3600 : 0;
+    $('tiles').innerHTML =
+      K.tile('Time in the signal', sent ? iso(sent).slice(11, 19) : '—', sent ? DAY[new Date(sent * 1000).getUTCDay()] + ' ' + iso(sent).slice(0, 10) + ', ' + (h ? offName(h) : 'UTC') : '')
+      + K.tile('Your time', ok ? K.hms(now) : '—', ok ? offName(myZone().now) + ' (UTC ' + iso(now).slice(11, 16) + ')' : '')
+      + K.tile('Carrier', s ? s.khz + ' kHz' : '—', s ? (B.web && B.rate() && B.tone(s.id).n > 1 ? 'only as a harmonic' : s.where) : '')
+      + K.tile(B.web ? 'Device clock is' : 'PC clock is', !ok || !st.ntp ? '—' : Math.abs(st.pc_off_ms) < near ? 'on time' : (Math.abs(st.pc_off_ms) / 1000).toFixed(2) + ' s', !ok || !st.ntp ? '' : Math.abs(st.pc_off_ms) < near ? `within ${near} ms` : (st.pc_off_ms > 0 ? 'slow' : 'fast') + ', corrected in the signal');
+    const pick = station(val('protocol')), [zt, zc] = zoneAdvice(pick, offset(), myZone());
+    if ($('zone').textContent !== zt) { $('zone').textContent = zt; $('zone').className = 'msg zone ' + zc; }
+    const sec = ok ? Math.floor(now) % 60 : -1;
+    [...$('strip').children].forEach((e, i) => e.classList.toggle('now', i === sec));
+    $('fh').textContent = st.running ? "This minute's signal" : "This minute's signal (preview)";
+    $('fnote').textContent = 'Each box is one second. Its pattern carries one piece of the time and date'
+      + (st.protocol === 'bpc' ? '; BPC repeats every 20 seconds.' : '; the whole message takes a minute.');
+  }
+
+  if (val('tmode') === 'manual') { $('utc').value = saved.utc ?? ''; $('dst').value = saved.dst ?? '0'; }
+  timeFields(); drawFrame(); controls();
+  poll().then(() => loadDevices(false));
+  setInterval(() => { if (!busy) poll(); }, 1000);
+  setInterval(tick, 200);
+})();
+</script>
+</body></html>

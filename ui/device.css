@@ -25,4 +25,9 @@ button.go.stop{background:var(--bad)}
 @media (max-width:600px){.stations{grid-template-columns:repeat(2,minmax(0,1fr))}.stations label{padding:8px 10px}
 input,select{font-size:16px}  /* iOS zooms the page into smaller fields */
 .ctl label,.ctl .crow{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}.ctl .nu,.ctl select,.ctl label>input[name=utc]{height:38px}.bar button{padding:8px 12px}}
+.web-only{display:none!important}
+.web .pc-only{display:none!important}.web .web-only{display:block!important}.web .help .web-only{display:list-item!important}
+.web #devNote{min-height:4.2em}
+@media (max-width:600px){.web #devNote{min-height:8.4em}}
+a{color:var(--c1)}
 .help{margin:0;padding-left:20px}.help li{margin:4px 0}

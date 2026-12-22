@@ -5,6 +5,11 @@ Set a radio-controlled watch or clock from your computer's sound card, wherever 
 WatchDCF gets the time from the internet, builds the same time code a longwave station sends,
 and plays it as a 40 to 77.5 kHz carrier into a loop of wire next to the watch.
 
+| | |
+|---|---|
+| **PC version (recommended)** | [Simple step-by-step guide](GUIDE.md) for Windows. Sends the real radio frequency. |
+| **Quick version** | [Open it in your browser](https://scaledin.github.io/watchdcf/). Nothing to install, but it often won't work on phones. |
+
 ![The WatchDCF web page](docs/screenshot.jpg)
 
 | Watch's home time zone | Station | Protocol |
@@ -17,7 +22,7 @@ and plays it as a 40 to 77.5 kHz carrier into a loop of wire next to the watch.
 | −8, −7, −6, −5 | Fort Collins, USA, 60 kHz | `wwvb` |
 
 **Status:** JJY has set a real watch. The other protocols decode correctly in software but haven't
-been confirmed on a watch yet.
+been confirmed on a watch yet. Neither has the browser version.
 
 ## What you need
 
@@ -27,6 +32,11 @@ been confirmed on a watch yet.
   what load your sound card can drive, and add a series resistor if in doubt.
 
 ## Start
+
+**Windows:** double-click `WatchDCF.bat`. It offers to install Python if needed, sets itself up in a `.venv`
+folder here, and opens the page. The [guide](GUIDE.md) explains every step.
+
+**By hand, or on other systems:**
 
 ```
 pip install -r requirements.txt
@@ -99,12 +109,18 @@ wrong settings. Quartz drifts by up to about 15 seconds a month, so repeat this 
 Connect only the loop. Don't wear headphones on this output: the signal is strong even though you can't
 hear it. Keep the power low so the signal stays within centimetres, and follow your local radio rules.
 
-## Why not just a web page?
+## The browser version
 
-Browser-only generators have to work with ordinary phone and laptop audio, which often runs at 44.1 or
-48 kHz. That can't produce a 60 kHz tone, so they play a lower one, such as 20 kHz, and rely on distortion
-in the audio hardware to leak a weak 60 kHz harmonic. Clean hardware leaks very little. WatchDCF plays
-the real carrier frequency instead.
+The [quick version](https://scaledin.github.io/watchdcf/) makes the signal in the browser. It plays at the rate
+your system's sound output runs at:
+
+- **192 kHz:** it sends the station's real frequency, like the PC version, but through the system's mixer.
+- **44.1 or 48 kHz**, which most phones use: too slow for a 60 kHz tone. It plays a lower one, such as 20 kHz,
+  and relies on distortion in the audio hardware to leak a weak harmonic at 60 kHz. Clean hardware leaks very
+  little, so this often fails. Every browser-only generator has this limit.
+
+Browsers can't use NTP, so it works out the time from the web server's clock, typically to within a few
+hundredths of a second. The page shows how closely.
 
 ## Development
 
@@ -115,7 +131,11 @@ python -m unittest discover tests
 
 - `watchdcf.py`: time, protocols, signal generator, command line
 - `webui.py`: local web server
-- `ui/`: the page (`ui/kit/` holds shared styles and helpers)
+- `ui/`: the page (`ui/kit/` holds shared styles and helpers, `ui/web/` the browser version's signal generator)
+- `build_site.py`: builds the browser version, `docs/index.html`. Run it after changing `ui/`.
+
+One test compares the browser version's signal with the Python one. It needs [Node.js](https://nodejs.org/) and is
+skipped without it.
 
 Time code references: Wikipedia on [DCF77](https://en.wikipedia.org/wiki/DCF77),
 [MSF](https://en.wikipedia.org/wiki/Time_from_NPL_(MSF)),

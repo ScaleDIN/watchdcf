@@ -34,14 +34,20 @@ class UserError(Exception):
     """A problem to show on the page."""
 
 
-def build_page():
+def build_page(web=False):
+    """The page. web=True: the browser-only version, which makes the signal itself (build_site.py)."""
     body, css, js = ((UI / f).read_text("utf-8") for f in ("body.html", "device.css", "device.js"))
     base, core = ((UI / "kit" / f).read_text("utf-8") for f in ("base.css", "core.js"))
-    return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+    extra = "".join(f'<script id="js-{i}"{t}>{(UI / "web" / f).read_text("utf-8")}</script>\n' for i, f, t in (
+        ("code", "protocol.js", ""), ("worklet", "worklet.js", ' type="text/plain"'),
+        ("backend", "backend.js", ""))) if web else ""
+    cls = ' class="web"' if web else ""
+    return (f'<!doctype html>\n<html lang="en"{cls}><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            '<meta name="description" content="Set a radio-controlled watch from your sound card">'
             '<link rel="icon" href="data:,"><title>WatchDCF</title>'
             f"<style>{base}\n{css}</style></head><body>\n{body}\n"
-            f"<script>{core}</script>\n<script>{js}</script>\n</body></html>\n")
+            f"<script>{core}</script>\n{extra}<script>{js}</script>\n</body></html>\n")
 
 
 def lan_addresses():

@@ -138,10 +138,10 @@ class Protocols(unittest.TestCase):
 
 class Addresses(unittest.TestCase):
     def test_shared_wifi_addresses_are_offered(self):
-        found = ["100.118.1.2", "192.168.1.5", "169.254.3.4", "127.0.0.1", "8.8.8.8"]
+        found = ["100.64.1.2", "192.168.1.5", "169.254.3.4", "127.0.0.1", "8.8.8.8"]
         with mock.patch("socket.gethostbyname_ex", return_value=("pc", [], found)), \
                 mock.patch("socket.socket.connect", side_effect=OSError):
-            self.assertEqual(webui.lan_addresses(), ["100.118.1.2", "192.168.1.5"])
+            self.assertEqual(webui.lan_addresses(), ["100.64.1.2", "192.168.1.5"])
 
 
 class WebAccess(unittest.TestCase):
