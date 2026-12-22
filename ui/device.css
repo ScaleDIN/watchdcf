@@ -6,6 +6,8 @@
 .stations label:has(:disabled){cursor:default}.stations label:has(:disabled):not(:has(:checked)){opacity:.5}
 .stations b{display:block}.stations span{display:block;font-size:13px;color:var(--mut)}
 .card>.note{margin:0 0 10px}
+.ctl label>input:not([type]),.ctl label>input[name=utc]{height:30px;text-align:right}
+.ctl :disabled{opacity:.6}
 .zone{min-height:4.2em}  /* room for the longest advice, so choosing a station moves nothing */
 @media (max-width:600px){.zone{min-height:8.4em}}
 button.go{width:100%;padding:12px;font-size:17px;font-weight:600;margin:0}
@@ -22,5 +24,5 @@ button.go.stop{background:var(--bad)}
 #phoneLinks a{display:block;color:var(--fg);font:16px/1.8 ui-monospace,monospace;overflow-wrap:anywhere}
 @media (max-width:600px){.stations{grid-template-columns:repeat(2,minmax(0,1fr))}.stations label{padding:8px 10px}
 input,select{font-size:16px}  /* iOS zooms the page into smaller fields */
-.ctl label,.ctl .crow{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}.ctl .nu,.ctl select{height:38px}.bar button{padding:8px 12px}}
+.ctl label,.ctl .crow{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}.ctl .nu,.ctl select,.ctl label>input[name=utc]{height:38px}.bar button{padding:8px 12px}}
 .help{margin:0;padding-left:20px}.help li{margin:4px 0}

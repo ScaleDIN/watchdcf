@@ -36,8 +36,9 @@ python webui.py
 On Windows, use `py` if `python` opens the Microsoft Store. The page opens at http://127.0.0.1:8768/:
 
 1. Pick the station for your watch's home time zone.
-2. Pick a sound output listed under **192 kHz**.
-3. Press **Start sending**, then start a manual receive on the watch.
+2. Choose the time to send, and set the watch's home city as the page says.
+3. Pick a sound output listed under **192 kHz**.
+4. Press **Start sending**, then start a manual receive on the watch.
 
 ### From a phone
 
@@ -65,12 +66,21 @@ WatchDCF doesn't use the computer's time zone. It sends exactly what the real st
 reads that according to its **home city**. So the home city must be right, or the watch will be hours off.
 The page compares your time zone with the station and tells you what to set.
 
+*Time to send* on the page has three settings:
+
+- **Station's own time:** for a watch whose home city is in the station's area. Daylight saving is automatic.
+- **My location:** your browser's time zone, daylight saving included.
+- **Manual:** type a UTC offset such as `+8`, `-3:30` or `5:45`, and switch daylight saving on or off.
+
+With the last two, set the watch's home city to the station's own (Berlin, London, Hong Kong, Tokyo, or
+Denver for WWVB), with daylight saving off.
+
 **No transmitter in your part of the world?**
 
 1. If your time zone is in the table above, use that station and keep your own home city.
 2. Otherwise use `jjy40`. It has the lowest frequency, so it's the easiest for a sound card, its
    modulation is deep, and Japan has no daylight saving to confuse the watch. Send your own time with
-   `--offset` (*Time to send* on the page), for example `--offset 7` for Bangkok. Set the watch's home city to
+   *My location* on the page, or `--offset 7` (Bangkok) on the command line. Set the watch's home city to
    Tokyo and leave it there. World times on the watch will be off.
 
 Don't count on receiving Japan time and then switching the home city back: one watch stayed an hour off.

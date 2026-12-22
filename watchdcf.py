@@ -238,8 +238,11 @@ def bpc_frame(m0):
 
 @lru_cache(maxsize=8)
 def wwvb_frame(m0):
-    """Amplitude-keyed WWVB (60 kHz, UTC). Frame start time = the minute it starts."""
-    t = dt.datetime.fromtimestamp(m0, UTC)
+    """Amplitude-keyed WWVB (60 kHz, UTC). Frame start time = the minute it starts.
+
+    WWVB carries UTC and the watch subtracts its home zone. With --offset, the UTC sent is
+    shifted so that a watch on Denver time (UTC-7, DST off) shows the wanted local time."""
+    t = dt.datetime.fromtimestamp(m0 + (0 if OFFSET_H is None else int((OFFSET_H + 7) * 3600)), UTC)
     doy = t.timetuple().tm_yday
     b = [0] * 60
     put(b, 1, (t.minute // 10) * 10, [40, 20, 10])
@@ -256,6 +259,8 @@ def wwvb_frame(m0):
     day0 = m0 - m0 % 86400
     # 57 = DST at the end of this UTC day, 58 = at its start: "10" begins, "01" ends today
     b[57], b[58] = int(us_dst(day0 + 86400)), int(us_dst(day0))
+    if OFFSET_H is not None:
+        b[57] = b[58] = 0
     edge = np.array([0.5 if x else 0.2 for x in b])
     for s in (0, 9, 19, 29, 39, 49, 59):
         edge[s] = 0.8
@@ -307,10 +312,10 @@ def set_offset(hours):
 
 def station_offset(proto, epoch):
     """UTC offset in seconds of the time this protocol encodes at `epoch`."""
-    if proto == "wwvb":
-        return 0
     if OFFSET_H is not None:
         return int(OFFSET_H * 3600)
+    if proto == "wwvb":
+        return 0
     if proto in ("dcf77", "msf"):
         return 3600 * ((proto == "dcf77") + eu_dst(epoch))
     return 3600 * (8 if proto == "bpc" else 9)
@@ -469,7 +474,8 @@ def main():
     ap.add_argument("--carrier", type=float, help="override carrier frequency in Hz")
     ap.add_argument("--offset", type=float,
                     help="hours from UTC of the local time to encode, DST off "
-                         "(all except wwvb; e.g. --offset 8 for Singapore)")
+                         "(e.g. --offset 8 for Singapore). Set the watch's home city to the "
+                         "station's: Berlin, London, Hong Kong, Tokyo or, for wwvb, Denver")
     ap.add_argument("--volume", type=float, default=0.9)
     ap.add_argument("--ramp", type=float, default=2.0,
                     help="rise/fall time of the keying edges in ms (default 2; 0 = hard steps)")

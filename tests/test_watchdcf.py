@@ -104,6 +104,24 @@ class Protocols(unittest.TestCase):
         t, dst, _ = decode_msf(w.frame_tenths("msf", ts(2026, 7, 1)))
         self.assertEqual((t, dst), (dt.datetime(2026, 7, 1, 8, 1), False))
 
+    def test_wwvb_offset(self):
+        """A watch on Denver standard time must show the requested local time."""
+        def field(f, i, weights):
+            return sum(v for k, v in enumerate(weights) if abs(f[i + k] - 0.5) < 0.01)
+        for hours in (8, -3.5, 5.75):
+            w.set_offset(hours)
+            for m in (ts(2026, 7, 1, 22, 40), ts(2026, 12, 31, 23, 50)):
+                f = w.wwvb_frame(m)
+                utc = (dt.datetime(2000 + field(f, 45, [80, 40, 20, 10]) + field(f, 50, [8, 4, 2, 1]), 1, 1)
+                       + dt.timedelta(days=field(f, 22, [200, 100]) + field(f, 25, [80, 40, 20, 10])
+                                      + field(f, 30, [8, 4, 2, 1]) - 1,
+                                      hours=field(f, 12, [20, 10]) + field(f, 15, [8, 4, 2, 1]),
+                                      minutes=field(f, 1, [40, 20, 10]) + field(f, 5, [8, 4, 2, 1])))
+                self.assertEqual(utc - dt.timedelta(hours=7), local("wwvb", m))
+                self.assertEqual(local("wwvb", m), dt.datetime.fromtimestamp(m, dt.timezone.utc)
+                                 .replace(tzinfo=None) + dt.timedelta(hours=hours))
+                self.assertTrue(max(f[57:59]) < 0.3)
+
     def test_waveform_matches_frame(self):
         """Demodulate the rendered audio of every protocol."""
         n = FS // 10

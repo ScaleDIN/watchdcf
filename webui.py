@@ -69,8 +69,8 @@ def parse_offset(text):
         v = float(text)
     except ValueError:
         raise UserError("The UTC offset must be a number of hours.") from None
-    if not -12 <= v <= 14:
-        raise UserError("The UTC offset must be between -12 and +14 hours.")
+    if not -12 <= v <= 15:
+        raise UserError("The UTC offset must be between -12 and +15 hours.")
     return v
 
 

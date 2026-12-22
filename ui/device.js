@@ -23,49 +23,75 @@
   // Where nothing is in range, JJY 40 is the easiest: lowest frequency, deep modulation, no daylight saving.
   const suggest = (z) => (STATIONS.find((s) => s.zones.includes(z.std)) || station('jjy40')).id;
 
-  // Will the watch end up on the user's own time? Don't count on a watch converting the time when its home city is
-  // changed after receiving: one user's stayed on Japan time. So away from a station's zones, send the user's own
-  // time and leave the home city on the station's. Returns [text, class].
+  // "+8", "-3:30", "5.75", "UTC+8" -> hours, or null when it isn't an offset
+  function parseUtc(text) {
+    const m = /^(?:utc|gmt)?([+-]?)(\d{1,2})(?::([0-5]\d)|(\.\d+))?$/i.exec(text.replace(/\s/g, '').replace('−', '-'));
+    if (!m) return null;
+    const h = (m[1] === '-' ? -1 : 1) * (+m[2] + (m[3] ? m[3] / 60 : +(m[4] || 0)));
+    return h >= -12 && h <= 14 ? h : null;
+  }
+
+  // What to set on the watch. offset: 'auto' (the station's own time), or the hours from UTC to send, DST included.
+  // Don't count on a watch converting the time when its home city is changed after receiving: one user's stayed on
+  // Japan time. So a custom time goes with the station's home city, and stays there. Returns [text, class].
   function zoneAdvice(s, offset, z) {
-    if (offset !== 'auto' && s.std !== null) {
-      const h = +offset;
-      if (h !== z.now) return [`The signal carries ${offName(h)}, but you are on ${offName(z.now)}, so the watch will not show your time. Change "Time to send" under Advanced.`, 'warn'];
-      return [`The signal carries your time (${offName(h)}). Set the watch's home city to ${s.city} with daylight saving off, and leave it there. World times on the watch will be off.`
-        + (z.dst ? ' Repeat this when your clocks change.' : ''), ''];
+    if (offset === null) return ['Type the UTC offset as hours, for example +8, -3:30 or 5:45.', 'bad'];
+    if (offset !== 'auto') {
+      const other = offset !== z.now;
+      return [(other ? `This sends ${offName(offset)}, but this device is on ${offName(z.now)}. ` : '')
+        + `Set the watch's home city to ${s.city} with daylight saving off, and leave it there. It will show ${other ? 'the time sent' : 'your time'}; its world times will be off.`
+        + (z.dst ? ' Repeat this when your clocks change.' : ''), other ? 'warn' : ''];
     }
     if (s.zones.includes(z.std)) {
       return [`Your time zone (${offName(z.now)}) uses this station. Set the watch's home city to your own and it will show your time.`
         + (s.dst && !z.dst ? ' Your area has no daylight saving, so turn it off on the watch.' : ''), ''];
     }
-    if (s.std === null) return [`Your time zone (${offName(z.now)}) doesn't use this station. Choose ${station(suggest(z)).name} instead.`, 'warn'];
-    return [`This station's time is not yours (${offName(z.now)}). Set "Time to send" under Advanced to ${offName(z.now)}, set the watch's home city to ${s.city} and leave it there.`, 'warn'];
+    return [`This station's own time is not yours (${offName(z.now)}), so the watch may be hours off. Choose "My location" to send your time.`, 'warn'];
   }
-  K.zone = { myZone, suggest, advice: (id, offset, z) => zoneAdvice(station(id), offset, z) };
+  K.zone = { myZone, suggest, parseUtc, advice: (id, offset, z) => zoneAdvice(station(id), offset, z) };
 
   $('stations').innerHTML = STATIONS.map((s) =>
     `<label><input type="radio" name="protocol" value="${s.id}"><b>${s.name}</b><span>${s.home}</span><span>${s.where}, ${s.khz} kHz</span></label>`).join('');
-  let o = '<option value="auto">Station\'s own time</option>';
-  const hours = new Set([myZone().now]);                 // some zones are on a quarter hour
-  for (let h = -12; h <= 14; h += 0.5) hours.add(h);
-  for (const h of [...hours].sort((a, b) => a - b)) o += `<option value="${h}">${offName(h)}</option>`;
-  $('offset').innerHTML = o;
 
   // Remember choices in this browser; first visit: the station for this computer's time zone.
   const saved = K.store.get('form', {});
   form.elements.protocol.value = station(saved.protocol) ? saved.protocol : suggest(myZone());
-  for (const k of ['volume', 'offset', 'exclusive', 'bridged', 'rate']) if (saved[k] != null) form.elements[k].value = saved[k];
+  for (const k of ['volume', 'exclusive', 'bridged', 'rate']) if (saved[k] != null) form.elements[k].value = saved[k];
+  $('tmode').value = saved.tmode || (station(form.elements.protocol.value).zones.includes(myZone().std) ? 'station' : 'location');
   K.stepper($('volume'));
 
   let devices = [], st = {}, clockDiff = 0, busy = false, online = false, frameKey = '';
   const val = (k) => form.elements[k].value;
   const device = () => devices.find((d) => String(d.id) === $('device').value);
+  const signed = (h) => offName(h).slice(3).replace('−', '-');
+
+  // The offset to send: 'auto', hours, or null while the typed one isn't valid
+  function offset() {
+    if (val('tmode') === 'station') return 'auto';
+    if (val('tmode') === 'location') return myZone().now;
+    const h = parseUtc(val('utc'));
+    return h === null ? null : h + +val('dst');
+  }
+
+  // The offset fields always show what is being sent; they can be edited in Manual only.
+  function timeFields() {
+    const mode = val('tmode'), z = myZone(), s = station(val('protocol'));
+    if (mode === 'manual') return;
+    let std = z.std, now = z.now;
+    if (mode === 'station') {
+      std = s.std || 0;
+      now = st.protocol === s.id && st.station_offset != null && !st.running ? st.station_offset / 3600 : std;
+    }
+    $('utc').value = signed(std); $('dst').value = now > std ? '1' : '0';
+  }
   const devKey = (d) => d.api + '|' + d.name;
   const usable = (d, rate) => (d.wasapi && val('exclusive') === '1' ? d.exclusive : d.rates).includes(rate) && !d.mixer;
   const best = (d) => (!usable(d, 192000) ? 0 : d.wasapi ? 2 : 1);
 
   function remember() {
     const f = { device: device() ? devKey(device()) : saved.device };
-    for (const k of ['protocol', 'volume', 'offset', 'exclusive', 'bridged', 'rate']) f[k] = val(k);
+    for (const k of ['protocol', 'tmode', 'volume', 'exclusive', 'bridged', 'rate']) f[k] = val(k);
+    if (f.tmode === 'manual') { f.utc = val('utc'); f.dst = val('dst'); }
     Object.assign(saved, f);
     K.store.set('form', f);
   }
@@ -104,15 +130,19 @@
   function controls() {
     const run = !!st.running, off = run || busy || !online;
     for (const el of form.elements) if (el !== $('go') && el.type !== 'button') el.disabled = off;
-    if (val('protocol') === 'wwvb') $('offset').disabled = true;
+    $('utc').disabled = $('dst').disabled = off || val('tmode') !== 'manual';
     if (device() && !device().wasapi) $('exclusive').disabled = true;
     $('rescan').disabled = off;
-    $('go').disabled = busy || !online || (!run && (!st.ready || !device()));
+    $('go').disabled = busy || !online || (!run && (!st.ready || !device() || offset() === null));
     $('go').textContent = run ? 'Stop' : 'Start sending';
     $('go').classList.toggle('stop', run);
   }
 
-  form.addEventListener('change', () => { remember(); devNote(); controls(); poll(); });
+  form.addEventListener('change', (e) => {
+    if (e.target === $('tmode') && val('tmode') === 'manual' && saved.utc != null) { $('utc').value = saved.utc; $('dst').value = saved.dst; }
+    timeFields(); remember(); devNote(); controls(); poll();
+  });
+  $('utc').addEventListener('input', () => { controls(); tick(); });
   $('rescan').onclick = () => loadDevices(true);
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -120,7 +150,7 @@
     const run = st.running;
     // read before controls() disables the fields
     const data = { protocol: val('protocol'), device: val('device'), volume: val('volume'), rate: val('rate'), bridged: val('bridged'),
-      offset: val('protocol') === 'wwvb' ? 'auto' : val('offset'), exclusive: device() && device().wasapi ? val('exclusive') : '0' };
+      offset: offset(), exclusive: device() && device().wasapi ? val('exclusive') : '0' };
     busy = true; message(run ? 'Stopping…' : 'Starting…'); controls();
     try {
       const r = await K.post(run ? '/stop' : '/start', run ? {} : data), j = await r.json();
@@ -133,7 +163,7 @@
 
   async function poll() {
     try {
-      const q = new URLSearchParams({ protocol: val('protocol'), offset: val('protocol') === 'wwvb' ? 'auto' : val('offset') });
+      const q = new URLSearchParams({ protocol: val('protocol'), offset: offset() ?? 'auto' });
       const was = st.running;
       st = await K.getJSON('/status.json?' + q);
       if (!online && $('msg').classList.contains('bad')) message('');
@@ -143,7 +173,7 @@
       if (st.error) message(st.error, 'bad');
       else if (st.running && !was && !busy && !$('msg').textContent) message('Sending.');
     } catch (e) { online = false; st = {}; message(e.message === 'HTTP 403' ? 'WatchDCF was restarted. Open the new phone link shown on the computer.' : 'No answer from WatchDCF. Is it still running?', 'bad'); }
-    phone(); controls(); drawFrame(); tick();
+    phone(); timeFields(); controls(); drawFrame(); tick();
   }
 
   const onPC = ['127.0.0.1', 'localhost'].includes(location.hostname);
@@ -182,7 +212,7 @@
       + K.tile('Your time', ok ? K.hms(now) : '—', ok ? offName(myZone().now) + ' (UTC ' + iso(now).slice(11, 16) + ')' : '')
       + K.tile('Carrier', s ? s.khz + ' kHz' : '—', s ? s.where : '')
       + K.tile('PC clock is', !ok || !st.ntp ? '—' : Math.abs(st.pc_off_ms) < 20 ? 'on time' : (Math.abs(st.pc_off_ms) / 1000).toFixed(2) + ' s', !ok || !st.ntp ? '' : Math.abs(st.pc_off_ms) < 20 ? 'within 20 ms' : (st.pc_off_ms > 0 ? 'slow' : 'fast') + ', corrected in the signal');
-    const pick = station(val('protocol')), [zt, zc] = zoneAdvice(pick, pick.id === 'wwvb' ? 'auto' : val('offset'), myZone());
+    const pick = station(val('protocol')), [zt, zc] = zoneAdvice(pick, offset(), myZone());
     if ($('zone').textContent !== zt) { $('zone').textContent = zt; $('zone').className = 'msg zone ' + zc; }
     const sec = ok ? Math.floor(now) % 60 : -1;
     [...$('strip').children].forEach((e, i) => e.classList.toggle('now', i === sec));
@@ -191,7 +221,8 @@
       + (st.protocol === 'bpc' ? '; BPC repeats every 20 seconds.' : '; the whole message takes a minute.');
   }
 
-  drawFrame(); controls();
+  if (val('tmode') === 'manual') { $('utc').value = saved.utc ?? ''; $('dst').value = saved.dst ?? '0'; }
+  timeFields(); drawFrame(); controls();
   poll().then(() => loadDevices(false));
   setInterval(() => { if (!busy) poll(); }, 1000);
   setInterval(tick, 200);

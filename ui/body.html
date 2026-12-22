@@ -8,16 +8,21 @@
 <form id="form">
 <section class="card"><h2>1. Station</h2>
 <p class="note">Pick the one that matches your watch's home time zone.</p>
-<div class="stations" id="stations" role="radiogroup" aria-label="Station"></div>
+<div class="stations" id="stations" role="radiogroup" aria-label="Station"></div></section>
+
+<section class="card ctl"><h2>2. Time</h2>
+<label><span>Time to send</span><select name="tmode" id="tmode"><option value="station">Station's own time</option><option value="location">My location</option><option value="manual">Manual</option></select></label>
+<label title="Hours from UTC in winter (standard time), for example +8, -3:30 or 5:45."><span>UTC offset</span><input name="utc" id="utc" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="9"></label>
+<label title="On adds one hour to the UTC offset."><span>Daylight saving</span><select name="dst" id="dst"><option value="0">Off</option><option value="1">On (+1 hour)</option></select></label>
 <p class="msg zone" id="zone" aria-live="polite"></p></section>
 
-<section class="card ctl"><h2>2. Sound output</h2>
+<section class="card ctl"><h2>3. Sound output</h2>
 <label><span>Output</span><select id="device" name="device"><option value="">Looking for sound devices…</option></select></label>
 <label><span>Level</span><span class="nu"><input type="number" name="volume" id="volume" min="1" max="100" step="1" value="90"><i class="u">%</i></span></label>
 <p class="msg" id="devNote" aria-live="polite"></p>
 <div class="bar"><button type="button" class="hbtn" id="rescan" title="Look again after plugging in a USB sound card">Find devices again</button></div></section>
 
-<section class="card"><h2>3. Send</h2>
+<section class="card"><h2>4. Send</h2>
 <p class="note">Put the watch next to the wire loop and start a manual receive on it. Reception takes a few minutes.</p>
 <button type="submit" id="go" class="go" disabled>Start sending</button>
 <p class="msg" id="msg" role="status"></p></section>
@@ -28,7 +33,6 @@
 <p class="note" id="fnote"></p></section>
 
 <details class="card ctl" id="d-adv"><summary>Advanced</summary>
-<label title="Send another time zone's time, for a home city the station doesn't cover. Daylight saving is off."><span>Time to send</span><select name="offset" id="offset"></select></label>
 <label title="Skips the Windows mixer, which would otherwise resample the signal. WASAPI outputs only."><span>Exclusive mode</span><select name="exclusive" id="exclusive"><option value="1">On (recommended)</option><option value="0">Off</option></select></label>
 <label title="Drives the right channel opposite to the left. Connect the loop between tip and ring for twice the voltage."><span>Bridged output</span><select name="bridged" id="bridged"><option value="0">Off</option><option value="1">On</option></select></label>
 <label title="96 kHz is only enough for the 40 kHz Japanese station."><span>Sample rate</span><select name="rate" id="rate"><option value="192000">192 kHz</option><option value="96000">96 kHz (JJY 40 only)</option></select></label>
@@ -41,7 +45,7 @@
 <details class="card" id="d-help"><summary>If the watch doesn't receive</summary>
 <ul class="help">
 <li>Check that the home city on the watch uses the station you picked. Many watches only listen for their own region.</li>
-<li>The watch shows a whole number of hours wrong? The signal was received: set the watch's home city and daylight saving setting.</li>
+<li>The watch shows a whole number of hours wrong? The signal was received. Set "Time to send" to My location, and the watch's home city as step 2 says.</li>
 <li>Move the loop closer, right around or under the watch, and away from chargers and screens.</li>
 <li>Use an output marked 192 kHz. Others can't produce these frequencies.</li>
 <li>Turn off sound enhancements for the output in Windows, and set the Windows volume to 100 %.</li>
