@@ -23,27 +23,31 @@
   // Where nothing is in range, JJY 40 is the easiest: lowest frequency, deep modulation, no daylight saving.
   const suggest = (z) => (STATIONS.find((s) => s.zones.includes(z.std)) || station('jjy40')).id;
 
-  // Will the watch end up on the user's own time? A watch takes the station's time as that station's zone and
-  // converts it to its home city, so the home city decides what it shows. Returns [text, class].
+  // Will the watch end up on the user's own time? Don't count on a watch converting the time when its home city is
+  // changed after receiving: one user's stayed on Japan time. So away from a station's zones, send the user's own
+  // time and leave the home city on the station's. Returns [text, class].
   function zoneAdvice(s, offset, z) {
     if (offset !== 'auto' && s.std !== null) {
-      const h = +offset, only = `with home city ${s.city} and the watch's daylight saving off`;
-      if (h !== z.now) return [`The signal carries ${offName(h)}, but you are on ${offName(z.now)}, so the watch will not show your time. Set "Time to send" under Advanced to the station's own time.`, 'warn'];
-      return [`The signal carries your time (${offName(h)}). The watch shows it correctly only ${only}. Its world times will be wrong, and you must redo this when your clocks change.`, 'warn'];
+      const h = +offset;
+      if (h !== z.now) return [`The signal carries ${offName(h)}, but you are on ${offName(z.now)}, so the watch will not show your time. Change "Time to send" under Advanced.`, 'warn'];
+      return [`The signal carries your time (${offName(h)}). Set the watch's home city to ${s.city} with daylight saving off, and leave it there. World times on the watch will be off.`
+        + (z.dst ? ' Repeat this when your clocks change.' : ''), ''];
     }
     if (s.zones.includes(z.std)) {
       return [`Your time zone (${offName(z.now)}) uses this station. Set the watch's home city to your own and it will show your time.`
         + (s.dst && !z.dst ? ' Your area has no daylight saving, so turn it off on the watch.' : ''), ''];
     }
-    return [`Your time zone (${offName(z.now)}) doesn't use this station. Set the watch's home city to ${s.city}, receive, then change it back to your own city: the watch converts the time.`
-      + ' Check its daylight saving setting afterwards.', ''];
+    if (s.std === null) return [`Your time zone (${offName(z.now)}) doesn't use this station. Choose ${station(suggest(z)).name} instead.`, 'warn'];
+    return [`This station's time is not yours (${offName(z.now)}). Set "Time to send" under Advanced to ${offName(z.now)}, set the watch's home city to ${s.city} and leave it there.`, 'warn'];
   }
   K.zone = { myZone, suggest, advice: (id, offset, z) => zoneAdvice(station(id), offset, z) };
 
   $('stations').innerHTML = STATIONS.map((s) =>
     `<label><input type="radio" name="protocol" value="${s.id}"><b>${s.name}</b><span>${s.home}</span><span>${s.where}, ${s.khz} kHz</span></label>`).join('');
   let o = '<option value="auto">Station\'s own time</option>';
-  for (let h = -12; h <= 14; h += 0.5) o += `<option value="${h}">${offName(h)}</option>`;
+  const hours = new Set([myZone().now]);                 // some zones are on a quarter hour
+  for (let h = -12; h <= 14; h += 0.5) hours.add(h);
+  for (const h of [...hours].sort((a, b) => a - b)) o += `<option value="${h}">${offName(h)}</option>`;
   $('offset').innerHTML = o;
 
   // Remember choices in this browser; first visit: the station for this computer's time zone.
