@@ -1,0 +1,168 @@
+(() => {
+  const $ = K.$, form = $('form');
+  K.init({ storePrefix: 'watchdcf-' });
+
+  // zones: UTC offsets (hours) of the home cities that use the station
+  const STATIONS = [
+    { id: 'dcf77', name: 'Germany (DCF77)', where: 'Mainflingen', khz: 77.5, home: 'Home zone +0, +1, +2', zones: [1, 2] },
+    { id: 'msf', name: 'England (MSF)', where: 'Anthorn', khz: 60, home: 'Home zone +0, +1, +2', zones: [0] },
+    { id: 'bpc', name: 'China (BPC)', where: 'Shangqiu', khz: 68.5, home: 'Home zone +8', zones: [8] },
+    { id: 'jjy40', name: 'Japan (JJY 40)', where: 'Fukushima', khz: 40, home: 'Home zone +9', zones: [9] },
+    { id: 'jjy60', name: 'Japan (JJY 60)', where: 'Fukuoka/Saga', khz: 60, home: 'Home zone +9', zones: [] },
+    { id: 'wwvb', name: 'United States (WWVB)', where: 'Fort Collins', khz: 60, home: 'Home zone −8 to −5', zones: [-8, -7, -6, -5, -4] },
+  ];
+  const station = (id) => STATIONS.find((s) => s.id === id);
+  const offName = (h) => 'UTC' + (h < 0 ? '−' : '+') + Math.floor(Math.abs(h)) + (h % 1 ? ':30' : '');
+
+  $('stations').innerHTML = STATIONS.map((s) =>
+    `<label><input type="radio" name="protocol" value="${s.id}"><b>${s.name}</b><span>${s.home}</span><span>${s.where}, ${s.khz} kHz</span></label>`).join('');
+  let o = '<option value="auto">Station\'s own time</option>';
+  for (let h = -12; h <= 14; h += 0.5) o += `<option value="${h}">${offName(h)}</option>`;
+  $('offset').innerHTML = o;
+
+  // Remember choices in this browser; first visit: the station for this computer's time zone.
+  const saved = K.store.get('form', {});
+  const here = -new Date().getTimezoneOffset() / 60;
+  const first = (STATIONS.find((s) => s.zones.includes(here)) || STATIONS[0]).id;
+  form.elements.protocol.value = station(saved.protocol) ? saved.protocol : first;
+  for (const k of ['volume', 'offset', 'exclusive', 'bridged', 'rate']) if (saved[k] != null) form.elements[k].value = saved[k];
+  K.stepper($('volume'));
+
+  let devices = [], st = {}, clockDiff = 0, busy = false, online = false, frameKey = '';
+  const val = (k) => form.elements[k].value;
+  const device = () => devices.find((d) => String(d.id) === $('device').value);
+  const devKey = (d) => d.api + '|' + d.name;
+  const usable = (d, rate) => (d.wasapi && val('exclusive') === '1' ? d.exclusive : d.rates).includes(rate) && !d.mixer;
+  const best = (d) => (!usable(d, 192000) ? 0 : d.wasapi ? 2 : 1);
+
+  function remember() {
+    const f = { device: device() ? devKey(device()) : saved.device };
+    for (const k of ['protocol', 'volume', 'offset', 'exclusive', 'bridged', 'rate']) f[k] = val(k);
+    Object.assign(saved, f);
+    K.store.set('form', f);
+  }
+
+  function showDevices() {
+    const cur = $('device').value || String((devices.find((d) => devKey(d) === saved.device) || {}).id ?? '');
+    const list = [...devices].sort((a, b) => best(b) - best(a));
+    const opt = (d) => `<option value="${d.id}">${K.esc(d.name)} (${K.esc(d.api.replace('Windows ', ''))})</option>`;
+    const good = list.filter(best), rest = list.filter((d) => !best(d));
+    $('device').innerHTML = !list.length ? '<option value="">No sound outputs found</option>'
+      : (good.length ? `<optgroup label="192 kHz">${good.map(opt).join('')}</optgroup>` : '')
+      + (rest.length ? `<optgroup label="Probably not suitable">${rest.map(opt).join('')}</optgroup>` : '');
+    if (list.some((d) => String(d.id) === cur)) $('device').value = cur;
+    devNote();
+  }
+
+  function devNote() {
+    const d = device(), n = $('devNote'), rate = +val('rate');
+    let t = '', c = '';
+    if (!d) t = devices.length ? '' : 'Plug in a sound card and press "Find devices again".';
+    else if (d.mixer) { t = 'Windows resamples this output, which usually removes the signal. Pick a WASAPI or WDM-KS one if you can.'; c = 'warn'; }
+    else if (!usable(d, rate)) { t = `This output doesn't accept ${rate / 1000} kHz` + (d.wasapi && val('exclusive') !== '1' ? '. Try turning exclusive mode on.' : '.'); c = 'warn'; }
+    else t = `Accepts ${rate / 1000} kHz.`;
+    n.textContent = t; n.className = 'msg ' + c;
+  }
+
+  async function loadDevices(rescan) {
+    $('rescan').disabled = true;
+    try { devices = await K.getJSON('/devices.json' + (rescan ? '?rescan=1' : ''), 30000); showDevices(); }
+    catch (e) { $('devNote').textContent = 'Could not list the sound devices: ' + e.message; $('devNote').className = 'msg bad'; }
+    controls();
+  }
+
+  function message(t, c) { $('msg').textContent = t; $('msg').className = 'msg ' + (c || ''); }
+
+  function controls() {
+    const run = !!st.running, off = run || busy || !online;
+    for (const el of form.elements) if (el !== $('go') && el.type !== 'button') el.disabled = off;
+    if (val('protocol') === 'wwvb') $('offset').disabled = true;
+    if (device() && !device().wasapi) $('exclusive').disabled = true;
+    $('rescan').disabled = off;
+    $('go').disabled = busy || !online || (!run && (!st.ready || !device()));
+    $('go').textContent = run ? 'Stop' : 'Start sending';
+    $('go').classList.toggle('stop', run);
+  }
+
+  form.addEventListener('change', () => { remember(); devNote(); controls(); poll(); });
+  $('rescan').onclick = () => loadDevices(true);
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    const run = st.running;
+    // read before controls() disables the fields
+    const data = { protocol: val('protocol'), device: val('device'), volume: val('volume'), rate: val('rate'), bridged: val('bridged'),
+      offset: val('protocol') === 'wwvb' ? 'auto' : val('offset'), exclusive: device() && device().wasapi ? val('exclusive') : '0' };
+    busy = true; message(run ? 'Stopping…' : 'Starting…'); controls();
+    try {
+      const r = await K.post(run ? '/stop' : '/start', run ? {} : data), j = await r.json();
+      message(r.ok ? (run ? 'Stopped.' : 'Sending. Start a manual receive on the watch now.') : j.error, r.ok ? '' : 'bad');
+    } catch (err) { message('No answer from WatchDCF. Is it still running?', 'bad'); }
+    busy = false;
+    await poll();
+    controls();
+  };
+
+  async function poll() {
+    try {
+      const q = new URLSearchParams({ protocol: val('protocol'), offset: val('protocol') === 'wwvb' ? 'auto' : val('offset') });
+      const was = st.running;
+      st = await K.getJSON('/status.json?' + q);
+      if (!online && $('msg').classList.contains('bad')) message('');
+      online = true;
+      if (st.ready) clockDiff = st.now - Date.now() / 1000;
+      if (st.running && form.elements.protocol.value !== st.playing.protocol) form.elements.protocol.value = st.playing.protocol;
+      if (st.error) message(st.error, 'bad');
+      else if (st.running && !was && !busy && !$('msg').textContent) message('Sending.');
+    } catch (e) { online = false; st = {}; message(e.message === 'HTTP 403' ? 'WatchDCF was restarted. Open the new phone link shown on the computer.' : 'No answer from WatchDCF. Is it still running?', 'bad'); }
+    phone(); controls(); drawFrame(); tick();
+  }
+
+  const onPC = ['127.0.0.1', 'localhost'].includes(location.hostname);
+  let phoneKey = null;
+  function phone() {
+    const links = st.phone, key = JSON.stringify(links || 0);
+    if (!online || key === phoneKey) return;
+    phoneKey = key;
+    $('d-phone').style.display = onPC ? '' : 'none';
+    $('phoneNote').textContent = links ? 'On the same WiFi, open this address in the phone\'s browser. The computer still makes the signal; the phone is the remote control.'
+      : 'To control this from a phone on the same WiFi, close WatchDCF and start it with: py webui.py --phone';
+    $('phoneLinks').innerHTML = (links || []).map((l) => `<a href="${K.esc(l)}">${K.esc(l)}</a>`).join('');
+  }
+
+  function drawFrame() {
+    const key = st.frame ? st.frame.join('') : '';
+    if (key === frameKey) return;
+    frameKey = key;
+    $('strip').innerHTML = (st.frame || Array(60).fill('')).map((s, i) => {
+      const stops = [...s].map((c, k) => `var(${c === '1' ? '--acc' : '--grid'}) ${k * 10}% ${k * 10 + 10}%`).join(',');
+      return `<div title="Second ${i}"${s ? ` style="background:linear-gradient(90deg,${stops})"` : ''}></div>`;
+    }).join('');
+  }
+
+  const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function tick() {
+    const now = Date.now() / 1000 + clockDiff, ok = online && st.ready, s = station(st.protocol);
+    K.pill('air', !online ? 'Offline' : st.running ? 'Sending' : 'Not sending', !online ? 'bad' : st.running ? 'ok' : '');
+    K.pill('ntp', !ok ? 'Getting time…' : st.ntp ? 'Internet time' : 'PC clock only', ok && st.ntp ? 'ok' : 'warn');
+    $('ntp').title = !ok ? '' : st.ntp ? st.ntp : 'No time server answered, so the PC clock is used. It may be off.';
+    const iso = (t) => new Date(t * 1000).toISOString();
+    const sent = ok && s ? now + st.station_offset : null;
+    const h = s ? st.station_offset / 3600 : 0;
+    $('tiles').innerHTML =
+      K.tile('Time in the signal', sent ? iso(sent).slice(11, 19) : '—', sent ? DAY[new Date(sent * 1000).getUTCDay()] + ' ' + iso(sent).slice(0, 10) + ', ' + (h ? offName(h) : 'UTC') : '')
+      + K.tile('UTC', ok ? iso(now).slice(11, 19) : '—', ok ? iso(now).slice(0, 10) : '')
+      + K.tile('Carrier', s ? s.khz + ' kHz' : '—', s ? s.where : '')
+      + K.tile('PC clock is', !ok || !st.ntp ? '—' : Math.abs(st.pc_off_ms) < 20 ? 'on time' : (Math.abs(st.pc_off_ms) / 1000).toFixed(2) + ' s', !ok || !st.ntp ? '' : Math.abs(st.pc_off_ms) < 20 ? 'within 20 ms' : (st.pc_off_ms > 0 ? 'slow' : 'fast') + ', corrected in the signal');
+    const sec = ok ? Math.floor(now) % 60 : -1;
+    [...$('strip').children].forEach((e, i) => e.classList.toggle('now', i === sec));
+    $('fh').textContent = st.running ? "This minute's signal" : "This minute's signal (preview)";
+    $('fnote').textContent = 'Each box is one second. Its pattern carries one piece of the time and date'
+      + (st.protocol === 'bpc' ? '; BPC repeats every 20 seconds.' : '; the whole message takes a minute.');
+  }
+
+  drawFrame(); controls();
+  poll().then(() => loadDevices(false));
+  setInterval(() => { if (!busy) poll(); }, 1000);
+  setInterval(tick, 200);
+})();
