@@ -101,6 +101,8 @@ wrong settings. Quartz drifts by up to about 15 seconds a month, so repeat this 
 ## If the watch doesn't receive
 
 - The watch's home city must use the station you picked.
+- Use a wire loop. Built-in laptop speakers didn't work in our one test (ASUS ROG Zephyrus G14), but other
+  laptops may differ.
 - Move the loop closer, and away from chargers and screens.
 - Turn off sound enhancements and set the Windows volume to 100 %.
 - MME and DirectSound outputs are resampled by Windows. Use WASAPI (exclusive) or WDM-KS.

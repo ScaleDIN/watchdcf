@@ -18,6 +18,10 @@ in line with the wire to protect the sound card.
 
 **Never wear headphones on this output while it is sending.** The signal is strong even though you can't hear it.
 
+**Can I use the laptop's speakers instead?** Maybe. In our one test, on an ASUS ROG Zephyrus G14, the watch
+didn't receive anything from them. Other laptops may differ, so it's worth a quick try, but the wire loop is
+the better choice.
+
 ## 2. Download WatchDCF
 
 1. [Download the ZIP file](https://github.com/ScaleDIN/watchdcf/archive/refs/heads/main.zip).
