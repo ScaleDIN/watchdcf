@@ -141,3 +141,7 @@ Time code references: Wikipedia on [DCF77](https://en.wikipedia.org/wiki/DCF77),
 [MSF](https://en.wikipedia.org/wiki/Time_from_NPL_(MSF)),
 [BPC](https://en.wikipedia.org/wiki/BPC_(time_signal)),
 [JJY](https://en.wikipedia.org/wiki/JJY) and [WWVB](https://en.wikipedia.org/wiki/WWVB).
+
+## Licence
+
+[MIT](LICENSE)
