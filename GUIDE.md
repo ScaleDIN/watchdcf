@@ -19,8 +19,8 @@ in line with the wire to protect the sound card.
 **Never wear headphones on this output while it is sending.** The signal is strong even though you can't hear it.
 
 **Can I use the laptop's speakers instead?** Maybe. In our one test, on an ASUS ROG Zephyrus G14, the watch
-didn't receive anything from them. Other laptops may differ, so it's worth a quick try, but the wire loop is
-the better choice.
+didn't receive anything from them. The watch's battery may have been low at the time, and other laptops may
+differ, so it's worth a quick try, but the wire loop is the better choice.
 
 ## 2. Download WatchDCF
 
@@ -48,6 +48,10 @@ the better choice.
 
 ## 5. Set the watch
 
+**First, check the battery and the hands.** With a low battery, many watches don't receive at all, and the hands
+can point to the wrong place. Charge a solar watch in bright light, or change the battery. Then check that the
+hands are lined up. Your watch's manual says how, often under "home position" or "hand adjustment".
+
 1. Put the watch on the loop.
 2. Press **Start sending**.
 3. Start a manual receive on the watch. Your watch's manual says how. It's often a long press on a button.
@@ -61,6 +65,8 @@ the better choice.
 | The watch finds no signal | Move it: on the loop, inside it, or turned a quarter. Keep it away from chargers and screens. |
 | Still no signal | Set the Windows volume to 100 % and turn off sound enhancements for that output. |
 | Still no signal | Try another output from the 192 kHz group, or try *Japan (JJY 40)* with *Time to send* on *My location*. |
+| Still no signal | Charge the watch or change its battery. |
+| The hands are wrong by some minutes | The hands may be out of line, even if the watch received the right time. Check the battery, then line up the hands as in the watch's manual. |
 | The time is wrong by whole hours | The signal works. Check the watch's home city and daylight saving against the line in step 2 of the page. |
 | There is no 192 kHz group | Your sound card is too slow. A USB sound card that supports 192 kHz fixes this. |
 | "Python was not found" | Start **WatchDCF** again and press **Y**, or install Python from [python.org](https://www.python.org/downloads/). |

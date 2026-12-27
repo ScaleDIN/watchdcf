@@ -100,9 +100,11 @@ wrong settings. Quartz drifts by up to about 15 seconds a month, so repeat this 
 
 ## If the watch doesn't receive
 
+- Charge the watch or change its battery first. Many watches don't receive when it is low, and the hands can
+  slip. If the time is wrong by some minutes, line up the hands as in the watch's manual.
 - The watch's home city must use the station you picked.
-- Use a wire loop. Built-in laptop speakers didn't work in our one test (ASUS ROG Zephyrus G14), but other
-  laptops may differ.
+- Use a wire loop. Built-in laptop speakers didn't work in our one test (ASUS ROG Zephyrus G14), but the
+  watch's battery may have been low, and other laptops may differ.
 - Move the loop closer, and away from chargers and screens.
 - Turn off sound enhancements and set the Windows volume to 100 %.
 - MME and DirectSound outputs are resampled by Windows. Use WASAPI (exclusive) or WDM-KS.
